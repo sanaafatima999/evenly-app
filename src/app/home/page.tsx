@@ -150,6 +150,10 @@ function ScanIcon() {
 /* ── Page ─────────────────────────────────────────────────────────── */
 
 export default function HomePage() {
+  const storedInitials = typeof window !== "undefined" ? localStorage.getItem("evenly-initials") : null;
+  const defaultInitials = storedInitials ?? "AK";
+  const [initials, setInitials] = useState(defaultInitials);
+
   const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
   const [sheetCard, setSheetCard] = useState<CategoryCard | null>(null);
   const [splitTitle, setSplitTitle] = useState("");
@@ -379,10 +383,11 @@ export default function HomePage() {
         <div className="home-inner">
           <header className="home-header">
             <div className="home-header-top">
+              <span className="wordmark home-brand">evenly</span>
               <div className="home-header-actions">
                 <InstallAppButton />
                 <span className="home-avatar" aria-hidden="true">
-                  AK
+                  {initials}
                 </span>
               </div>
             </div>

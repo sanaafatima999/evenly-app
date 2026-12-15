@@ -38,7 +38,7 @@ export const SHOWCASE_CARDS: CategoryCard[] = [
   { key: "bills", label: "Bills", Art: BillsArt, tint: "#EAF7EC" },
   { key: "buses", label: "Buses", Art: BusArt, tint: "#FFF6D8" },
   { key: "trains", label: "Trains", Art: TrainArt, tint: "#E6F3FB" },
-  { key: "taj", label: "Taj Mahal", Art: TajMahalArt, tint: "#FFE9D6" },
+  { key: "touristspot", label: "Tourist spot", Art: TajMahalArt, tint: "#FFE9D6" },
   { key: "food", label: "Food", Art: FoodPlateArt, tint: "#FFF3E0" },
   { key: "hospital", label: "Hospital", Art: HospitalArt, tint: "#FDEDEC" },
   { key: "cars", label: "Cars", Art: CarArt, tint: "#FDE9E4" },
