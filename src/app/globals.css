@@ -2069,6 +2069,45 @@
     background: rgba(255, 107, 44, 0.08);
   }
 
+  .profile-logout-btn,
+  .profile-delete-btn {
+    width: 100%;
+    padding: 10px;
+    margin-top: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(28, 43, 74, 0.08);
+    background: transparent;
+    color: #1c2b4a;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .profile-logout-btn {
+    margin-bottom: 8px;
+  }
+  .profile-logout-btn:hover {
+    border-color: #d94326;
+    color: #d94326;
+  }
+  .profile-delete-btn {
+    color: #b42318;
+  }
+  .profile-delete-btn:hover {
+    border-color: #b42318;
+    background: rgba(180, 35, 24, 0.06);
+  }
+  .profile-qr {
+    aspect-ratio: 4 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+  }
+  .profile-qr-frame {
+    position: absolute;
+    inset: 18px;
+  }
+
   .home-tab {
     display: flex;
     flex-direction: column;
