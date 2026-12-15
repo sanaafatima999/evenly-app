@@ -73,7 +73,71 @@ const PEOPLE: { name: string; initials: string }[] = [
   { name: "Rohan", initials: "R" },
   { name: "Priya", initials: "P" },
   { name: "Vikram", initials: "V" },
-];
+]
+// Bills and recharge categories
+const BILLS_CATEGORIES = {
+  recharge: {
+    title: "Recharge",
+    items: [
+      "Mobile recharge",
+      "DTH / cable TV",
+      "FASTag recharge",
+      "NCMC recharge",
+      "EV charge",
+    ],
+  },
+  electricity: {
+    title: "Electricity",
+    items: [
+      "Broadband / Landline",
+      "Postpaid mobile",
+      "Water",
+      "Piped gas",
+      "Education",
+      "Gas cylinder booking",
+      "Prepaid utilities",
+    ],
+  },
+  finTax: {
+    title: "Finance & tax",
+    items: [
+      "LIC / insurance",
+      "Local EMI",
+      "Credit card",
+      "Gold locker",
+      "Municipal tax services",
+      "NPS",
+      "Traffic challan",
+    ],
+  },
+  more: {
+    title: "More",
+    items: [
+      "Subscription",
+      "Housing society",
+      "Donation",
+      "Clubs And association",
+      "Gift cards",
+      "Rental",
+      "Fleet card recharge",
+    ],
+  },
+  regularPayments: {
+    title: "Set up regular payments",
+    items: [
+      "Rent",
+      "Maintenance",
+      "Newspaper",
+      "Grocery / Milk",
+      "Domestic health",
+      "Family",
+      "Fees / Salary",
+      "Services",
+      "Miscellaneous",
+    ],
+  },
+};
+;
 
 function inr(value: number) {
   return "₹" + Math.round(value).toLocaleString("en-IN");
