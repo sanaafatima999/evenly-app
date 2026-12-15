@@ -263,6 +263,7 @@ export default function HomePage() {
   const [sendMoneyOpen, setSendMoneyOpen] = useState(false);
   const [sendMoneyPerson, setSendMoneyPerson] = useState<{ name: string } | null>(null);
   const [sendMoneyAmount, setSendMoneyAmount] = useState(0);
+  const [payeeService, setPayeeService] = useState<string | null>(null);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -303,6 +304,12 @@ export default function HomePage() {
     setSendMoneyPerson(null);
     setSendMoneyAmount(0);
   }, []);
+
+  const openPayeePicker = useCallback((service: string) => {
+    setPayeeService(service);
+  }, []);
+
+  const closePayeePicker = useCallback(() => setPayeeService(null), []);
 
   const openScanner = useCallback(async () => {
     setFabOpen(false);
@@ -365,24 +372,25 @@ export default function HomePage() {
 
   // Lock page scroll + close overlays on Escape.
   useEffect(() => {
-    if (!sheetCard && !scanOpen && !fabOpen) return;
+    if (!sheetCard && !scanOpen && !fabOpen && !payeeService) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setFabOpen(false);
         if (scanOpen) closeScanner();
+        else if (payeeService) closePayeePicker();
         else if (sheetCard) setSheetCard(null);
       }
     };
     const previousOverflow = document.body.style.overflow;
-    if (sheetCard || scanOpen) document.body.style.overflow = "hidden";
+    if (sheetCard || scanOpen || payeeService) document.body.style.overflow = "hidden";
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [sheetCard, scanOpen, fabOpen, closeScanner]);
+  }, [sheetCard, scanOpen, fabOpen, closeScanner, payeeService, closePayeePicker]);
 
   const handleAddSplit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -486,6 +494,18 @@ export default function HomePage() {
 
         <div className="home-inner">
           <header className="home-header">
+            <div className="home-hero">
+              <span className="home-eyebrow">
+                <span className="home-eyebrow-dot" aria-hidden="true" />
+                Goa long weekend · 12–15 Dec
+              </span>
+              <h1 className="home-greeting">
+                Good evening, <span>{displayName}.</span>
+              </h1>
+              <p className="home-sub">
+                Dinner, trips, bills — all settled up with friends.
+              </p>
+            </div>
             <form
               className="home-search"
               role="search"
@@ -592,24 +612,102 @@ export default function HomePage() {
                 )}
               </section>
             ) : activeTab === "home" ? (
-              <motion.section
-                key="home-hero"
-                className="home-hero"
+              <motion.div
+                key="home-tab"
+                className="home-tab"
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: EASE_OUT }}
+                transition={{ duration: 0.5, ease: EASE_OUT }}
               >
-                <span className="home-eyebrow">
-                  <span className="home-eyebrow-dot" aria-hidden="true" />
-                  Goa long weekend · 12–15 Dec
-                </span>
-                <h1 className="home-greeting">
-                  Good evening, <span>{displayName}.</span>
-                </h1>
-                <p className="home-sub">
-                  Dinner, trips, bills — all settled up with friends.
-                </p>
-              </motion.section>
+                {/* Send money */}
+                <section className="home-section">
+                  <button
+                    type="button"
+                    className="home-send-money-cta"
+                    onClick={() => setSendMoneyOpen(true)}
+                  >
+                    <span className="home-send-money-cta-icon" aria-hidden="true">
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M22 2 11 13" />
+                        <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+                      </svg>
+                    </span>
+                    <span className="home-send-money-cta-text">
+                      <strong>Send money</strong>
+                      <small>Pay a friend or contact</small>
+                    </span>
+                  </button>
+                </section>
+
+                {/* Contacts */}
+                <section className="home-section" aria-labelledby="home-people-title">
+                  <div className="home-section-head">
+                    <h2 id="home-people-title" className="home-section-title">
+                      People you can pay
+                    </h2>
+                    <span className="home-section-hint">
+                      {PEOPLE.length} contacts
+                    </span>
+                  </div>
+                  <div className="home-people">
+                    {PEOPLE.map((person) => (
+                      <button
+                        key={person.name}
+                        type="button"
+                        className="home-person"
+                        onClick={() => {
+                          setSendMoneyPerson(person);
+                          setSendMoneyOpen(true);
+                        }}
+                      >
+                        <span className="home-person-avatar" aria-hidden="true">
+                          {person.initials}
+                        </span>
+                        <span className="home-person-name">{person.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Bills & recharge categories */}
+                {Object.entries(BILLS_CATEGORIES).map(([key, category]) => (
+                  <section
+                    key={key}
+                    className="home-section"
+                    aria-labelledby={`home-${key}-title`}
+                  >
+                    <div className="home-section-head">
+                      <h2 id={`home-${key}-title`} className="home-section-title">
+                        {category.title}
+                      </h2>
+                    </div>
+                    <div className="home-bills">
+                      {category.items.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          className="home-bill"
+                          onClick={() => openPayeePicker(item)}
+                        >
+                          <span className="home-bill-label">{item}</span>
+                          <span className="home-bill-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </motion.div>
             ) : activeTab === "split" ? (
               <motion.div
                 key="split-tab"
@@ -1061,6 +1159,77 @@ export default function HomePage() {
                     Send money
                   </button>
                 </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {payeeService && (
+            <motion.div
+              className="home-sheet-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) closePayeePicker();
+              }}
+            >
+              <motion.div
+                className="home-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="payee-sheet-title"
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              >
+                <span className="home-sheet-grip" aria-hidden="true" />
+
+                <div className="home-sheet-head">
+                  <div className="home-sheet-heading">
+                    <span className="home-sheet-eyebrow">Select payee</span>
+                    <h2 id="payee-sheet-title" className="home-sheet-title">
+                      {payeeService}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="home-sheet-close"
+                    onClick={closePayeePicker}
+                    aria-label="Close payee picker"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <p className="home-payee-hint">
+                  Choose a contact to pay for {payeeService.toLowerCase()}.
+                </p>
+
+                <div className="home-payee-list">
+                  {PEOPLE.map((person) => (
+                    <button
+                      key={person.name}
+                      type="button"
+                      className="home-payee"
+                      onClick={() => {
+                        showToast(`Selected ${person.name} for ${payeeService}`);
+                        closePayeePicker();
+                      }}
+                    >
+                      <span className="home-person-avatar" aria-hidden="true">
+                        {person.initials}
+                      </span>
+                      <span className="home-payee-name">{person.name}</span>
+                      <span className="home-payee-arrow" aria-hidden="true">
+                        →
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </motion.div>
             </motion.div>
           )}
