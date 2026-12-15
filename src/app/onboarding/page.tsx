@@ -24,7 +24,7 @@ const STEP_COUNT = 4;
 const HEADLINES = [
   "Everything in one place.",
   "Affordable hotel rates the internet never sees.",
-  "Split dinner with friends, down to the last rupee.",
+  "Split bills, not friendships.",
   "Claim a welcome gift on your next stay.",
 ] as const;
 
