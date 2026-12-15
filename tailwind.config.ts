@@ -7,8 +7,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: "#3b82f6",
-        secondary: "#10b981",
+        primary: "#178a6c",
+        secondary: "#0f6b52",
         warning: "#f59e0b",
         danger: "#ef4444",
         background: "#f8fafc",

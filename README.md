@@ -1,36 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Evenly - Expense Tracking App
+
+A Next.js 16 web application for tracking and splitting shared expenses among friends, roommates, couples, and travel groups.
+
+## Core Problem Solved
+When friends share costs, one or more people pay upfront and the rest promise to settle later. Amounts get forgotten, following up feels awkward, and unsettled money slowly erodes trust within the group.
+
+## Features
+
+### 1. Expense Tracking
+- Add new expenses with description, amount, payer, and split members
+- View all expenses in a table format
+- Track who paid and who owes what
+
+### 2. Group Management
+- Create groups for different contexts (travel, roommates, couples)
+- Add members to groups by email
+- View group membership and history
+
+### 3. Settlement Tracking
+- Record settlements between users
+- Track pending vs completed settlements
+- Monitor who owes whom and how much
+
+### 4. Authentication
+- Sign in page
+- Sign up page
+
+## Project Structure
+
+```
+evenly-next/
+├── src/
+│   ├── app/                    # Next.js App Router
+│   │   ├── api/                # API routes
+│   │   │   ├── users/          # User API
+│   │   │   ├── expenses/       # Expense API
+│   │   │   ├── settlements/    # Settlement API
+│   │   │   └── groups/         # Group API
+│   │   ├── signin/             # Sign in page
+│   │   ├── signup/             # Sign up page
+│   │   └── create-group/       # Create group page
+│   ├── components/             # React components
+│   │   ├── expenses/           # ExpenseList component
+│   │   ├── groups/             # GroupList component
+│   │   └── settlements/        # SettlementList component
+│   └── app/globals.css         # TailwindCSS globals
+├── tailwind.config.ts          # TailwindCSS configuration
+├── package.json                # Project dependencies
+└── tsconfig.json               # TypeScript configuration
+```
+
+## Tech Stack
+
+- **Next.js 16** with App Router
+- **React 19** + **React DOM 19**
+- **TailwindCSS 4** with Turbopack
+- **TypeScript**
+- **API Routes** for backend integration
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+# Install dependencies
+npm install
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Open http://localhost:3000 in your browser
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## API Endpoints
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `GET /api/expenses` - List all expenses
+- `POST /api/expenses` - Create new expense
+- `GET /api/settlements` - List all settlements
+- `POST /api/settlements` - Create new settlement
+- `GET /api/groups` - List all groups
+- `POST /api/groups` - Create new group
+- `GET /api/users` - User management
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Core Functionality
 
-## Learn More
+### Expense Flow
+1. One person pays upfront and creates an expense record
+2. The expense is split among all group members
+3. Others can view and track their share
+4. Settlements can be recorded when money is paid back
 
-To learn more about Next.js, take a look at the following resources:
+### Group Flow
+1. Create a group for a specific context (travel, roommates, etc.)
+2. Add members by email
+3. Add expenses to the group
+4. Track settlements within the group
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Settlement Flow
+1. When someone pays for a shared expense, record a settlement
+2. Track who owes whom
+3. Mark settlements as completed when paid
+4. Maintain trust within the group

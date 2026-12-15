@@ -1,52 +1,181 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function SignUpPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+
+    if (!name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Please enter your email.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      // TODO: connect to backend signup endpoint
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      router.push("/create-group");
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-primary/5 flex items-center justify-center p-8">
-      <div className="bg-white rounded-2xl p-10 shadow-xl max-w-md w-full">
-        <h2 className="text-3xl font-bold text-gray-900 text-center mb-8">Sign Up</h2>
-        
-        <form className="space-y-6">
+    <div className="app-screen">
+      <div className="app-container">
+        <div className="app-topbar">
+          <Link href="/signin" className="back-button" aria-label="Back to sign in">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </Link>
+          <span className="wordmark text-[22px]">evenly</span>
+          <span className="w-10" aria-hidden="true" />
+        </div>
+
+        <div className="pt-8">
+          <h1 className="app-heading">
+            Create your account
+            <span style={{ color: "#178a6c" }}>.</span>
+          </h1>
+          <p className="app-subtext">
+            Start tracking shared expenses and keep every balance fair.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="mt-8">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Full Name
+            <label htmlFor="name" className="form-label">
+              Full name
             </label>
             <input
+              id="name"
+              name="name"
               type="text"
-              placeholder="John Doe"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+              autoComplete="name"
+              placeholder="e.g., Ayesha Khan"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="input-field"
+              required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+
+          <div className="app-field">
+            <label htmlFor="email" className="form-label">
               Email
             </label>
             <input
+              id="email"
+              name="email"
               type="email"
-              placeholder="name@example.com"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input-field"
+              required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+
+          <div className="app-field">
+            <label htmlFor="password" className="form-label">
               Password
             </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
-            />
+            <div className="password-wrap">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="At least 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-field password-input"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="password-toggle"
+              >
+                {showPassword ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5 20 1 12 1 12a21.8 21.8 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                    <path d="M1 1l22 22" />
+                  </svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
-          
-          <div className="flex justify-end">
-            <p className="text-sm text-gray-600">
-              Already have an account? 
-              <Link href="/signin" className="font-medium text-primary hover:underline">
-                Sign in
-              </Link>
+
+          {error && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl px-4 py-3 text-sm"
+              style={{ background: "#fdecec", color: "#b42318" }}
+            >
+              {error}
             </p>
-          </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-primary w-full"
+            style={{ opacity: submitting ? 0.7 : 1, marginTop: "64px" }}
+          >
+            {submitting ? "Creating account..." : "Create account"}
+          </button>
         </form>
+
+        <div className="app-divider">or</div>
+
+        <Link href="/signin" className="btn-secondary w-full">
+          Sign in to an existing account
+        </Link>
+
+        <p className="mt-6 text-center text-sm text-[#5b726b]">
+          Already have an account?{" "}
+          <Link href="/signin" className="app-link">
+            Sign in
+          </Link>
+        </p>
+
+        <div className="mt-auto pb-8 pt-10 text-center text-xs text-[#8aa39c]">
+          Shared expenses, settled fairly.
+        </div>
       </div>
     </div>
   );

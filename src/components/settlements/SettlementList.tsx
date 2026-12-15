@@ -115,7 +115,7 @@ export default function SettlementList() {
           </div>
           <button
             type="submit"
-            className="w-full bg-primary text-white py-3 rounded-lg font-medium hover:opacity-90 transition-opacity"
+            className="w-full bg-[var(--primary-color)] text-white py-3 rounded-lg font-medium hover:opacity-90 transition-opacity"
           >
             Add Settlement
           </button>
