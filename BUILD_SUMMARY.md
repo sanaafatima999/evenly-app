@@ -19,7 +19,7 @@ Chunky flat-vector cartoon art with bold `#1C2B4A` outlines. Added: `HotelArt`, 
 Shared catalog in `src/components/onboarding/cards.ts` (`SHOWCASE_CARDS`, `CARD_BY_KEY`).
 
 ## Home (`/home`)
-- Greeting + total owed balance card, Settle up / Add a split buttons
+- Greeting hero (trip eyebrow, greeting, tagline)
 - Horizontally scrollable "Split anything" card rail with all 15 categories
 - Recent splits list with animated deltas
 - Add-split bottom sheet (title, amount, live split preview) with toast confirmation

@@ -21,8 +21,6 @@ type Split = {
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const INITIAL_OWED = 4250;
-
 const INITIAL_SPLITS: Split[] = [
   {
     id: 1,
@@ -52,6 +50,7 @@ const INITIAL_SPLITS: Split[] = [
 
 const DEFAULT_TITLES: Record<string, string> = {
   visa: "Visa fees",
+  splitmoney: "Split money",
   flights: "Flight tickets",
   hotels: "Hotel stay",
   shopping: "Shopping haul",
@@ -67,9 +66,6 @@ const DEFAULT_TITLES: Record<string, string> = {
   forex: "Forex exchange",
   cabs: "Cab ride",
 };
-
-const FRIENDS = ["AK", "RS", "MP", "ZN"] as const;
-const FRIEND_TONES = ["#FFD7C2", "#CDEFFA", "#FFE6A8", "#D9F2DF"] as const;
 
 function inr(value: number) {
   return "₹" + Math.round(value).toLocaleString("en-IN");
@@ -129,18 +125,45 @@ function CloseIcon() {
   );
 }
 
+function ScanIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 7V5a1 1 0 0 1 1-1h2" />
+      <path d="M17 4h2a1 1 0 0 1 1 1v2" />
+      <path d="M20 17v2a1 1 0 0 1-1 1h-2" />
+      <path d="M7 20H5a1 1 0 0 1-1-1v-2" />
+      <path d="M7 12h10" />
+    </svg>
+  );
+}
+
 /* ── Page ─────────────────────────────────────────────────────────── */
 
 export default function HomePage() {
   const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
-  const [owed, setOwed] = useState(INITIAL_OWED);
   const [sheetCard, setSheetCard] = useState<CategoryCard | null>(null);
   const [splitTitle, setSplitTitle] = useState("");
   const [splitAmount, setSplitAmount] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [fabOpen, setFabOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanStatus, setScanStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
-  const cardsRef = useRef<HTMLElement | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanOpenRef = useRef(false);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -155,34 +178,101 @@ export default function HomePage() {
     [],
   );
 
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
   const openSheet = useCallback((card: CategoryCard) => {
     setSheetCard(card);
     setSplitTitle(DEFAULT_TITLES[card.key] ?? card.label);
     setSplitAmount("");
+    setFabOpen(false);
   }, []);
 
   const closeSheet = useCallback(() => setSheetCard(null), []);
 
-  // Lock page scroll + close the sheet on Escape while it is open.
+  const openScanner = useCallback(async () => {
+    setFabOpen(false);
+    setScanOpen(true);
+    scanOpenRef.current = true;
+    setScanStatus("idle");
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (!scanOpenRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => undefined);
+      }
+      setScanStatus("scanning");
+    } catch {
+      if (!scanOpenRef.current) return;
+      setCameraError("Camera not available. You can still enter the amount manually.");
+      setScanStatus("error");
+    }
+  }, []);
+
+  const closeScanner = useCallback(() => {
+    scanOpenRef.current = false;
+    stopCamera();
+    setScanOpen(false);
+    setScanStatus("idle");
+    setCameraError(null);
+  }, [stopCamera]);
+
+  const handleScanCapture = useCallback(() => {
+    const hadCamera = scanStatus === "scanning";
+    setScanStatus("done");
+    stopCamera();
+    setScanOpen(false);
+    openSheet(CARD_BY_KEY.bills);
+    setSplitTitle(hadCamera ? "Scanned bill" : "Scanned bill");
+    showToast(
+      hadCamera
+        ? "Bill scanned — enter the amount to split"
+        : "Enter the bill amount to split",
+    );
+  }, [openSheet, showToast, stopCamera, scanStatus]);
+
   useEffect(() => {
-    if (!sheetCard) return;
+    if (scanOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => undefined);
+    }
+  }, [scanOpen]);
+
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
+  // Lock page scroll + close overlays on Escape.
+  useEffect(() => {
+    if (!sheetCard && !scanOpen && !fabOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSheetCard(null);
+      if (event.key === "Escape") {
+        setFabOpen(false);
+        if (scanOpen) closeScanner();
+        else if (sheetCard) setSheetCard(null);
+      }
     };
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (sheetCard || scanOpen) document.body.style.overflow = "hidden";
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [sheetCard]);
-
-  const scrollToCards = useCallback(() => {
-    cardsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+  }, [sheetCard, scanOpen, fabOpen, closeScanner]);
 
   const handleAddSplit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -207,7 +297,6 @@ export default function HomePage() {
         },
         ...previous,
       ]);
-      setOwed((previous) => previous + delta);
       setSheetCard(null);
       showToast(`Split added — ${inr(delta)} comes back to you`);
     },
@@ -260,71 +349,8 @@ export default function HomePage() {
               </p>
             </motion.section>
 
-            <motion.section
-              className="home-balance"
-              aria-label="Total owed to you"
-              initial={{ opacity: 0, y: 24, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{
-                type: "spring",
-                stiffness: 160,
-                damping: 22,
-                delay: 0.08,
-              }}
-            >
-              <span
-                className="home-balance-ring home-balance-ring--one"
-                aria-hidden="true"
-              />
-              <span
-                className="home-balance-ring home-balance-ring--two"
-                aria-hidden="true"
-              />
-
-              <div className="home-balance-top">
-                <span className="home-balance-label">
-                  You&apos;re owed in total
-                </span>
-                <span className="home-balance-trend">+₹1,000 this month</span>
-              </div>
-
-              <div className="home-balance-amount">{inr(owed)}</div>
-
-              <div className="home-balance-foot">
-                <div className="home-avatar-stack" aria-hidden="true">
-                  {FRIENDS.map((initials, index) => (
-                    <span
-                      key={initials}
-                      style={{ background: FRIEND_TONES[index] }}
-                    >
-                      {initials}
-                    </span>
-                  ))}
-                </div>
-                <span>Across 3 groups · 4 friends</span>
-              </div>
-
-              <div className="home-balance-actions">
-                <button
-                  type="button"
-                  className="home-pill home-pill--solid"
-                  onClick={() => showToast("Settle up is coming soon")}
-                >
-                  Settle up
-                </button>
-                <button
-                  type="button"
-                  className="home-pill home-pill--ghost"
-                  onClick={scrollToCards}
-                >
-                  Add a split
-                </button>
-              </div>
-            </motion.section>
-
             <section
               className="home-section home-section--cards"
-              ref={cardsRef}
               aria-labelledby="home-cards-title"
             >
               <div className="home-section-head">
@@ -453,24 +479,70 @@ export default function HomePage() {
           <button
             type="button"
             className="home-nav-item"
-            onClick={() => showToast("Trips are coming soon")}
+            onClick={() => openSheet(CARD_BY_KEY.bills)}
           >
             <Icon>
-              <path d="M3 19h18" />
-              <path d="M5 19V8l7-5 7 5v11" />
-              <path d="M9 19v-5h6v5" />
+              <path d="M12 2v20" />
+              <path d="M16 6c0-1.7-1.8-3-4-3S8 4.3 8 6s1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" />
             </Icon>
-            <span>Trips</span>
+            <span>Split money</span>
           </button>
 
-          <button
-            type="button"
-            className="home-nav-fab"
-            onClick={() => openSheet(CARD_BY_KEY.bills)}
-            aria-label="Add a split"
-          >
-            <PlusIcon />
-          </button>
+          <div className="home-nav-fab-wrap">
+            <AnimatePresence>
+              {fabOpen && (
+                <motion.div
+                  className="home-fab-menu"
+                  role="menu"
+                  aria-label="Add options"
+                  initial={{ opacity: 0, y: 10, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.94 }}
+                  transition={{ type: "spring", stiffness: 340, damping: 26 }}
+                >
+                  <button
+                    type="button"
+                    className="home-fab-menu-item"
+                    role="menuitem"
+                    onClick={() => openSheet(CARD_BY_KEY.bills)}
+                  >
+                    <span className="home-fab-menu-icon" aria-hidden="true">
+                      <PlusIcon />
+                    </span>
+                    <span>
+                      <strong>Add split</strong>
+                      <small>Enter a bill manually</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="home-fab-menu-item"
+                    role="menuitem"
+                    onClick={openScanner}
+                  >
+                    <span className="home-fab-menu-icon" aria-hidden="true">
+                      <ScanIcon />
+                    </span>
+                    <span>
+                      <strong>Scan bill</strong>
+                      <small>Use camera to scan</small>
+                    </span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <button
+              type="button"
+              className={`home-nav-fab${fabOpen ? " is-open" : ""}`}
+              onClick={() => setFabOpen((v) => !v)}
+              aria-label="Add a split"
+              aria-expanded={fabOpen}
+              aria-haspopup="menu"
+            >
+              <PlusIcon />
+            </button>
+          </div>
 
           <button
             type="button"
@@ -499,6 +571,20 @@ export default function HomePage() {
         </nav>
 
         <AnimatePresence>
+          {fabOpen && !sheetCard && !scanOpen && (
+            <motion.button
+              type="button"
+              className="home-fab-scrim"
+              aria-label="Close menu"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setFabOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {toast && (
             <motion.div
               className="home-toast"
@@ -509,6 +595,93 @@ export default function HomePage() {
               transition={{ type: "spring", stiffness: 320, damping: 26 }}
             >
               {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {scanOpen && (
+            <motion.div
+              className="home-sheet-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) closeScanner();
+              }}
+            >
+              <motion.div
+                className="home-sheet home-sheet--scan"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="scan-sheet-title"
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              >
+                <span className="home-sheet-grip" aria-hidden="true" />
+                <div className="home-sheet-head">
+                  <span className="home-sheet-art home-sheet-art--scan" aria-hidden="true">
+                    <ScanIcon />
+                  </span>
+                  <div className="home-sheet-heading">
+                    <span className="home-sheet-eyebrow">Scanner</span>
+                    <h2 id="scan-sheet-title" className="home-sheet-title">
+                      Scan a bill
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="home-sheet-close"
+                    onClick={closeScanner}
+                    aria-label="Close scanner"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <div className="home-scan-viewport">
+                  <video ref={videoRef} className="home-scan-video" playsInline muted autoPlay />
+                  <div className="home-scan-frame" aria-hidden="true">
+                    <span className="home-scan-corner tl" />
+                    <span className="home-scan-corner tr" />
+                    <span className="home-scan-corner bl" />
+                    <span className="home-scan-corner br" />
+                    <span className="home-scan-line" />
+                  </div>
+                  {cameraError && <p className="home-scan-error">{cameraError}</p>}
+                </div>
+
+                <p className="home-scan-hint">
+                  {scanStatus === "scanning"
+                    ? "Align the bill inside the frame, then capture."
+                    : cameraError
+                      ? "Camera access is blocked or unavailable."
+                      : "Starting camera…"}
+                </p>
+
+                <div className="home-scan-actions">
+                  <button
+                    type="button"
+                    className="home-sheet-submit"
+                    onClick={handleScanCapture}
+                  >
+                    {scanStatus === "scanning" ? "Capture & split" : "Enter manually"}
+                  </button>
+                  <button
+                    type="button"
+                    className="home-scan-secondary"
+                    onClick={() => {
+                      closeScanner();
+                      openSheet(CARD_BY_KEY.bills);
+                    }}
+                  >
+                    Skip scan, add manually
+                  </button>
+                </div>
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>

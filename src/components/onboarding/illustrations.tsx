@@ -1286,3 +1286,23 @@ export function HospitalArt({ className }: ArtProps) {
     </SvgFrame>
   );
 }
+export function SplitMoneyArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <g stroke={OUTLINE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx="100" cy="70" rx="44" ry="44" fill="#E8F7EE" />
+        <ellipse cx="100" cy="70" rx="34" ry="34" fill="#D7F0E0" />
+        <path d="M100 40v60" stroke="#1F8F5F" strokeWidth="3.4" />
+        <path d="M114 52c0-6.5-6.2-10-14-10s-14 3.8-14 10 6.2 8.8 14 10 14 3.5 14 10-6.2 10-14 10-14-3.5-14-10" fill="none" stroke="#1F8F5F" strokeWidth="3.4" />
+        <path d="M34 98l18-18" />
+        <path d="M30 82l8-2-2 8" fill="#FFD7C8" />
+        <path d="M166 42l-18 18" />
+        <path d="M170 58l-8 2 2-8" fill="#FFD7C8" />
+        <circle cx="42" cy="42" r="12" fill="#FFF3D6" />
+        <path d="M38 42h8M42 38v8" stroke="#D39A1E" />
+        <circle cx="158" cy="98" r="12" fill="#FFE6DF" />
+        <path d="M154 98h8" stroke="#D96A52" />
+      </g>
+    </SvgFrame>
+  );
+}
