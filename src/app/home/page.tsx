@@ -379,7 +379,6 @@ export default function HomePage() {
         <div className="home-inner">
           <header className="home-header">
             <div className="home-header-top">
-              <span className="wordmark home-brand">evenly</span>
               <div className="home-header-actions">
                 <InstallAppButton />
                 <span className="home-avatar" aria-hidden="true">
