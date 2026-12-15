@@ -15,18 +15,8 @@ type ProfileTab =
 
 const DEFAULT_INITIALS = "AK";
 
-// 2D animal avatar options
-const ANIMAL_AVATARS = [
-  { emoji: "🐱", name: "Cat" },
-  { emoji: "🐶", name: "Dog" },
-  { emoji: "🐼", name: "Panda" },
-  { emoji: "🦊", name: "Fox" },
-  { emoji: "🐧", name: "Penguin" },
-  { emoji: "🦉", name: "Owl" },
-];
-
-function InitialsAvatar({ initials, animalIndex }: { initials: string; animalIndex: number }) {
-  const animal = ANIMAL_AVATARS[animalIndex];
+// Initials avatar - no animal avatars
+function InitialsAvatar({ initials }: { initials: string }) {
   return (
     <span
       className="home-avatar"
@@ -35,22 +25,18 @@ function InitialsAvatar({ initials, animalIndex }: { initials: string; animalInd
         width: 36,
         height: 36,
         borderRadius: 50,
-        background: animalIndex >= 0 ? "#e8d5f0" : "#6c5ce7",
-        color: animalIndex >= 0 ? "#6c5ce7" : "#ffffff",
+        background: "#e8d5f0",
+        color: "#6c5ce7",
         fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif",
-        fontSize: animalIndex >= 0 ? 11 : 11.5,
+        fontSize: 11,
         fontWeight: 700,
         letterSpacing: 0.02,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
         border: "2px solid #ffffff",
-        boxShadow: animalIndex >= 0 ? "0 8px 16px -8px rgba(232, 213, 240, 0.55)" : "0 8px 16px -8px rgba(11, 20, 68, 0.55)",
       }}
     >
-      {animalIndex >= 0 ? (
-        <span style={{ marginRight: 4 }}>{animal.emoji}</span>
-      ) : null}
       {initials.split("").map((c, i) => (i < 2 ? <span key={i} style={{ marginRight: i === 0 ? 4 : 0 }}>{c}</span> : null))}
     </span>
   );
@@ -105,7 +91,6 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState(phoneValue);
 
   const [tab, setTab] = useState<ProfileTab>("account");
-  const [animalIdx, setAnimalIdx] = useState(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -283,9 +268,6 @@ export default function ProfilePage() {
     background: "rgba(108, 92, 231, 0.25)",
   };
 
-  // Use a fixed animal index (or could use useEffect to set random on mount)
-  const fixedAnimalIdx = 0;
-
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -299,7 +281,6 @@ export default function ProfilePage() {
         <header
           className="profile-header"
           style={{
-            background: "rgba(108, 92, 231, 0.1)",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             padding: "12px 20px",
             position: "relative",
@@ -325,9 +306,9 @@ export default function ProfilePage() {
             ←
           </button>
 
-          {/* Avatar on the right side with animal options */}
-          <div className="profile-header-right" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "12px" }}>
-            <InitialsAvatar initials={initials} animalIndex={fixedAnimalIdx} />
+          {/* Initials avatar on the right side - no animal avatars */}
+          <div className="profile-header-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <InitialsAvatar initials={initials} />
             <button
               className="edit-initials-btn"
               style={{ color: "#6c5ce7", borderColor: "#6c5ce7", padding: "4px 8px" }}
