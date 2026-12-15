@@ -176,9 +176,7 @@ export default function ProfilePage() {
         })}
       </div>
 
-      <div className="pre-pin-free">
-        <p>Pay PIN-free under ₹1,000</p>
-      </div>
+
     </div>
   );
 
@@ -269,9 +267,9 @@ export default function ProfilePage() {
 
           {tab === "payment" && (
             <div className="profile-section">
-              <h2 className="profile-section-title">QR scanner</h2>
+              <h2 className="profile-section-title">Payment method</h2>
               <p className="payment-method-desc">
-                Scan to receive money from any UPI apps
+                Link your bank account or card
               </p>
               <div className="home-scan-viewport profile-qr">
                 <div className="profile-qr-frame" aria-hidden="true">
