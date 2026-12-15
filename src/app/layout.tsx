@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Poppins, Inter, Playfair_Display } from "next/font/google";
 import PwaProvider from "~/components/pwa/PwaProvider";
+import AiAssistant from "~/components/AiAssistant";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -80,6 +81,7 @@ export default function RootLayout({
       >
         <PwaProvider />
         {children}
+        <AiAssistant />
       </body>
     </html>
   );
