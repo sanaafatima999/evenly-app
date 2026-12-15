@@ -194,7 +194,7 @@ export default function HomePage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction" | "people">("home");
+  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction">("home");
   const [query, setQuery] = useState("");
   const [sendMoneyOpen, setSendMoneyOpen] = useState(false);
   const [sendMoneyPerson, setSendMoneyPerson] = useState<{ name: string } | null>(null);
@@ -642,67 +642,6 @@ export default function HomePage() {
                   </div>
                 </section>
               </motion.div>
-            ) : activeTab === "people" ? (
-              <motion.div
-                key="people-tab"
-                className="home-tab"
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: EASE_OUT }}
-              >
-                <section className="home-section" aria-labelledby="home-people-title">
-                  <div className="home-section-head">
-                    <h2 id="home-people-title" className="home-section-title">
-                      People
-                    </h2>
-                    <span className="home-section-hint">
-                      {PEOPLE.length} on your list
-                    </span>
-                  </div>
-
-                  <div className="home-list">
-                    {PEOPLE.map((person) => (
-                      <motion.article
-                        key={person.name}
-                        className="home-split"
-                        initial={{ opacity: 0, y: -16, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ type: "spring", stiffness: 260, damping: 26 }}
-                      >
-                        <span
-                          className="home-split-art"
-                          style={{ background: "#E8F7EE" }}
-                        >
-                          <span
-                            style={{
-                              width: 36,
-                              height: 36,
-                              borderRadius: 50,
-                              background: "#0b1444",
-                              color: "#ffffff",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontSize: 11,
-                              fontWeight: 700,
-                            }}
-                          >
-                            {person.initials}
-                          </span>
-                        </span>
-                        <div className="home-split-info">
-                          <h3 className="home-split-title">{person.name}</h3>
-                          <p className="home-split-meta">On your list</p>
-                        </div>
-                        <div className="home-split-delta is-pos">
-                          <span className="home-split-amount">+₹0</span>
-                          <span className="home-split-note">settled up</span>
-                        </div>
-                      </motion.article>
-                    ))}
-                  </div>
-                </section>
-              </motion.div>
             ) : (
               <motion.div
                 key="transaction-tab"
@@ -840,23 +779,6 @@ export default function HomePage() {
               <path d="m7 15 4-4 3 3 5-6" />
             </Icon>
             <span>Transaction</span>
-          </button>
-
-          <button
-            type="button"
-            className={`home-nav-item${activeTab === "people" ? " is-active" : ""}`}
-            aria-current={activeTab === "people" ? "page" : undefined}
-            onClick={() => {
-              setActiveTab("people");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <Icon>
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-            </Icon>
-            <span>People</span>
           </button>
 
           <button
