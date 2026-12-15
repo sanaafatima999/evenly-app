@@ -19,11 +19,12 @@ Chunky flat-vector cartoon art with bold `#1C2B4A` outlines. Added: `HotelArt`, 
 Shared catalog in `src/components/onboarding/cards.ts` (`SHOWCASE_CARDS`, `CARD_BY_KEY`).
 
 ## Home (`/home`)
-- Greeting hero (trip eyebrow, greeting, tagline)
-- Horizontally scrollable "Split anything" card rail with all 15 categories
-- Recent splits list with animated deltas
-- Add-split bottom sheet (title, amount, live split preview) with toast confirmation
-- Fixed bottom nav (Home / Trips / FAB / Activity / Profile)
+- Header with brand, Install App, AK avatar and a search bar (filters categories + splits live, with empty state)
+- **Home tab**: greeting hero (trip eyebrow, greeting, tagline)
+- **Split money tab**: "You're owed in total" balance card, horizontally scrollable "Split anything" card rail with all 15 categories, and Recent splits list with animated deltas
+- **Transaction tab**: full list of all split transactions
+- Center **+** FAB opens a menu: Add split (manual bottom sheet with title, amount, live split preview + toast) or Scan bill (camera scanner sheet with manual fallback)
+- Fixed bottom nav (Home / Split money / FAB / Transaction / Profile)
 
 ## Styling
 - Tailwind v4 via `@import "tailwindcss"; @config "../../tailwind.config.ts";`

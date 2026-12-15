@@ -159,6 +159,8 @@ export default function HomePage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction">("home");
+  const [query, setQuery] = useState("");
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -309,6 +311,61 @@ export default function HomePage() {
       ? Math.round((parsedAmount * 3) / 4)
       : 0;
 
+  const totalOwed = splits.reduce((sum, item) => sum + (item.delta > 0 ? item.delta : 0), 0);
+  const totalOwedCount = splits.filter((item) => item.delta > 0).length;
+  const normalizedQuery = query.trim().toLowerCase();
+  const searchCards = normalizedQuery
+    ? SHOWCASE_CARDS.filter(({ label, key }) => {
+        const haystack = `${label} ${key}`.toLowerCase().replace(/\s+/g, "");
+        return (
+          label.toLowerCase().includes(normalizedQuery) ||
+          haystack.includes(normalizedQuery.replace(/\s+/g, ""))
+        );
+      })
+    : [];
+  const searchSplits = normalizedQuery
+    ? splits.filter((item) => {
+        const label = CARD_BY_KEY[item.categoryKey]?.label ?? "";
+        return (
+          item.title.toLowerCase().includes(normalizedQuery) ||
+          label.toLowerCase().includes(normalizedQuery)
+        );
+      })
+    : [];
+  const renderSplitRow = (item: Split) => {
+    const card = CARD_BY_KEY[item.categoryKey] ?? CARD_BY_KEY.bills;
+    const Art = card.Art;
+    const positive = item.delta >= 0;
+
+    return (
+      <motion.article
+        key={item.id}
+        className="home-split"
+        layout
+        initial={{ opacity: 0, y: -16, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ type: "spring", stiffness: 260, damping: 26 }}
+      >
+        <span className="home-split-art" style={{ background: card.tint }}>
+          <Art />
+        </span>
+        <div className="home-split-info">
+          <h3 className="home-split-title">{item.title}</h3>
+          <p className="home-split-meta">{item.meta}</p>
+        </div>
+        <div className={`home-split-delta ${positive ? "is-pos" : "is-neg"}`}>
+          <span className="home-split-amount">
+            {positive ? "+" : "−"}
+            {inr(Math.abs(item.delta))}
+          </span>
+          <span className="home-split-note">
+            {positive ? "you get back" : "you owe"}
+          </span>
+        </div>
+      </motion.article>
+    );
+  };
   const SheetArt = sheetCard?.Art;
 
   return (
@@ -321,152 +378,259 @@ export default function HomePage() {
 
         <div className="home-inner">
           <header className="home-header">
-            <span className="wordmark home-brand">evenly</span>
-            <div className="home-header-actions">
-              <InstallAppButton />
-              <span className="home-avatar" aria-hidden="true">
-                AK
-              </span>
+            <div className="home-header-top">
+              <span className="wordmark home-brand">evenly</span>
+              <div className="home-header-actions">
+                <InstallAppButton />
+                <span className="home-avatar" aria-hidden="true">
+                  AK
+                </span>
+              </div>
             </div>
+            <form
+              className="home-search"
+              role="search"
+              onSubmit={(event) => event.preventDefault()}
+            >
+              <span className="home-search-icon" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.2-3.2" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                className="home-search-input"
+                placeholder="Search trips, stays, splits…"
+                aria-label="Search categories and splits"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveTab("home");
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="home-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </form>
           </header>
 
           <main className="home-main">
-            <motion.section
-              className="home-hero"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE_OUT }}
-            >
-              <span className="home-eyebrow">
-                <span className="home-eyebrow-dot" aria-hidden="true" />
-                Goa long weekend · 12–15 Dec
-              </span>
-              <h1 className="home-greeting">
-                Good evening, <span>Ayesha.</span>
-              </h1>
-              <p className="home-sub">
-                Dinner, trips, bills — all settled up with friends.
-              </p>
-            </motion.section>
+            {normalizedQuery ? (
+              <section
+                key="search-results"
+                className="home-section home-section--search"
+                aria-labelledby="home-search-title"
+              >
+                <div className="home-section-head">
+                  <h2 id="home-search-title" className="home-section-title">
+                    Search results
+                  </h2>
+                  <span className="home-section-hint">
+                    {searchCards.length + searchSplits.length} found
+                  </span>
+                </div>
 
-            <section
-              className="home-section home-section--cards"
-              aria-labelledby="home-cards-title"
-            >
-              <div className="home-section-head">
-                <h2 id="home-cards-title" className="home-section-title">
-                  Split anything
-                </h2>
-                <span className="home-section-hint">
-                  Tap a card to split it
-                </span>
-              </div>
-
-              <div className="home-cards">
-                {SHOWCASE_CARDS.map(({ key, label, Art, tint }, index) => (
-                  <motion.button
-                    key={key}
-                    type="button"
-                    className="home-card"
-                    onClick={() => openSheet(CARD_BY_KEY[key])}
-                    initial={{ opacity: 0, y: 24, rotate: -2.5 }}
-                    animate={{ opacity: 1, y: 0, rotate: 0 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 190,
-                      damping: 22,
-                      delay: 0.16 + index * 0.035,
-                    }}
-                    whileTap={{ scale: 0.94 }}
-                    style={{ "--tint": tint } as React.CSSProperties}
-                  >
-                    <span className="home-card-art" style={{ background: tint }}>
-                      <Art />
-                    </span>
-                    <span className="home-card-label">{label}</span>
-                    <span className="home-card-plus" aria-hidden="true">
-                      +
-                    </span>
-                  </motion.button>
-                ))}
-              </div>
-            </section>
-
-            <section
-              className="home-section"
-              aria-labelledby="home-recent-title"
-            >
-              <div className="home-section-head">
-                <h2 id="home-recent-title" className="home-section-title">
-                  Recent splits
-                </h2>
-                <span className="home-section-hint">
-                  {splits.length} this trip
-                </span>
-              </div>
-
-              <div className="home-list">
-                <AnimatePresence initial={false}>
-                  {splits.map((item) => {
-                    const card =
-                      CARD_BY_KEY[item.categoryKey] ?? CARD_BY_KEY.bills;
-                    const Art = card.Art;
-                    const positive = item.delta >= 0;
-
-                    return (
-                      <motion.article
-                        key={item.id}
-                        className="home-split"
-                        layout
-                        initial={{ opacity: 0, y: -16, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.96 }}
+                {searchCards.length > 0 && (
+                  <div className="home-cards home-cards--wrap">
+                    {searchCards.map(({ key, label, Art, tint }, index) => (
+                      <motion.button
+                        key={key}
+                        type="button"
+                        className="home-card"
+                        onClick={() => openSheet(CARD_BY_KEY[key])}
+                        initial={{ opacity: 0, y: 24, rotate: -2.5 }}
+                        animate={{ opacity: 1, y: 0, rotate: 0 }}
                         transition={{
                           type: "spring",
-                          stiffness: 260,
-                          damping: 26,
+                          stiffness: 190,
+                          damping: 22,
+                          delay: 0 + index * 0.03,
                         }}
+                        whileTap={{ scale: 0.94 }}
+                        style={{ "--tint": tint } as React.CSSProperties}
                       >
-                        <span
-                          className="home-split-art"
-                          style={{ background: card.tint }}
-                        >
+                        <span className="home-card-art" style={{ background: tint }}>
                           <Art />
                         </span>
-                        <div className="home-split-info">
-                          <h3 className="home-split-title">{item.title}</h3>
-                          <p className="home-split-meta">{item.meta}</p>
-                        </div>
-                        <div
-                          className={`home-split-delta ${
-                            positive ? "is-pos" : "is-neg"
-                          }`}
-                        >
-                          <span className="home-split-amount">
-                            {positive ? "+" : "−"}
-                            {inr(Math.abs(item.delta))}
-                          </span>
-                          <span className="home-split-note">
-                            {positive ? "you get back" : "you owe"}
-                          </span>
-                        </div>
-                      </motion.article>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-            </section>
+                        <span className="home-card-label">{label}</span>
+                        <span className="home-card-plus" aria-hidden="true">
+                          +
+                        </span>
+                      </motion.button>
+                    ))}
+                  </div>
+                )}
+
+                {searchSplits.length > 0 && (
+                  <div className="home-list">
+                    <AnimatePresence initial={false}>
+                      {searchSplits.map(renderSplitRow)}
+                    </AnimatePresence>
+                  </div>
+                )}
+
+                {searchCards.length === 0 && searchSplits.length === 0 && (
+                  <p className="home-search-empty">
+                    No matches for “{query.trim()}”. Try a category like food or
+                    hotels.
+                  </p>
+                )}
+              </section>
+            ) : activeTab === "home" ? (
+              <motion.section
+                key="home-hero"
+                className="home-hero"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, ease: EASE_OUT }}
+              >
+                <span className="home-eyebrow">
+                  <span className="home-eyebrow-dot" aria-hidden="true" />
+                  Goa long weekend · 12–15 Dec
+                </span>
+                <h1 className="home-greeting">
+                  Good evening, <span>Ayesha.</span>
+                </h1>
+                <p className="home-sub">
+                  Dinner, trips, bills — all settled up with friends.
+                </p>
+              </motion.section>
+            ) : activeTab === "split" ? (
+              <motion.div
+                key="split-tab"
+                className="home-tab"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: EASE_OUT }}
+              >
+                <section className="home-balance-card" aria-label="You’re owed in total">
+                  <p className="home-balance-label">You’re owed in total</p>
+                  <p className="home-balance-amount">{inr(totalOwed)}</p>
+                  <p className="home-balance-note">
+                    From {totalOwedCount} of {splits.length} splits this trip
+                  </p>
+                </section>
+
+                <section
+                  className="home-section home-section--cards"
+                  aria-labelledby="home-cards-title"
+                >
+                  <div className="home-section-head">
+                    <h2 id="home-cards-title" className="home-section-title">
+                      Split anything
+                    </h2>
+                    <span className="home-section-hint">
+                      Tap a card to split it
+                    </span>
+                  </div>
+
+                  <div className="home-cards">
+                    {SHOWCASE_CARDS.map(({ key, label, Art, tint }, index) => (
+                      <motion.button
+                        key={key}
+                        type="button"
+                        className="home-card"
+                        onClick={() => openSheet(CARD_BY_KEY[key])}
+                        initial={{ opacity: 0, y: 24, rotate: -2.5 }}
+                        animate={{ opacity: 1, y: 0, rotate: 0 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 190,
+                          damping: 22,
+                          delay: 0.08 + index * 0.03,
+                        }}
+                        whileTap={{ scale: 0.94 }}
+                        style={{ "--tint": tint } as React.CSSProperties}
+                      >
+                        <span className="home-card-art" style={{ background: tint }}>
+                          <Art />
+                        </span>
+                        <span className="home-card-label">{label}</span>
+                        <span className="home-card-plus" aria-hidden="true">
+                          +
+                        </span>
+                      </motion.button>
+                    ))}
+                  </div>
+                </section>
+
+                <section
+                  className="home-section"
+                  aria-labelledby="home-recent-title"
+                >
+                  <div className="home-section-head">
+                    <h2 id="home-recent-title" className="home-section-title">
+                      Recent splits
+                    </h2>
+                    <span className="home-section-hint">
+                      {splits.length} this trip
+                    </span>
+                  </div>
+
+                  <div className="home-list">
+                    <AnimatePresence initial={false}>
+                      {splits.map(renderSplitRow)}
+                    </AnimatePresence>
+                  </div>
+                </section>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="transaction-tab"
+                className="home-tab"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: EASE_OUT }}
+              >
+                <section
+                  className="home-section"
+                  aria-labelledby="home-tx-title"
+                >
+                  <div className="home-section-head">
+                    <h2 id="home-tx-title" className="home-section-title">
+                      Transactions
+                    </h2>
+                    <span className="home-section-hint">
+                      {splits.length} this trip
+                    </span>
+                  </div>
+
+                  <div className="home-list">
+                    <AnimatePresence initial={false}>
+                      {splits.map(renderSplitRow)}
+                    </AnimatePresence>
+                  </div>
+                </section>
+              </motion.div>
+            )}
           </main>
         </div>
 
         <nav className="home-nav" aria-label="Primary">
           <button
             type="button"
-            className="home-nav-item is-active"
-            aria-current="page"
-            onClick={() =>
-              window.scrollTo({ top: 0, behavior: "smooth" })
-            }
+            className={`home-nav-item${activeTab === "home" ? " is-active" : ""}`}
+            aria-current={activeTab === "home" ? "page" : undefined}
+            onClick={() => {
+              setActiveTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
             <Icon>
               <path d="M3 10.5 12 3l9 7.5" />
@@ -478,8 +642,12 @@ export default function HomePage() {
 
           <button
             type="button"
-            className="home-nav-item"
-            onClick={() => openSheet(CARD_BY_KEY.bills)}
+            className={`home-nav-item${activeTab === "split" ? " is-active" : ""}`}
+            aria-current={activeTab === "split" ? "page" : undefined}
+            onClick={() => {
+              setActiveTab("split");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
             <Icon>
               <path d="M12 2v20" />
@@ -546,15 +714,19 @@ export default function HomePage() {
 
           <button
             type="button"
-            className="home-nav-item"
-            onClick={() => showToast("Activity is coming soon")}
+            className={`home-nav-item${activeTab === "transaction" ? " is-active" : ""}`}
+            aria-current={activeTab === "transaction" ? "page" : undefined}
+            onClick={() => {
+              setActiveTab("transaction");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
             <Icon>
               <path d="M4 19V5" />
               <path d="M4 19h16" />
               <path d="m7 15 4-4 3 3 5-6" />
             </Icon>
-            <span>Activity</span>
+            <span>Transaction</span>
           </button>
 
           <button
