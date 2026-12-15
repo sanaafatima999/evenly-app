@@ -58,6 +58,7 @@ const DEFAULT_TITLES: Record<string, string> = {
   buses: "Bus tickets",
   trains: "Train tickets",
   taj: "Taj Mahal tickets",
+  touristspot: "Tourist spot",
   food: "Dinner with friends",
   hospital: "Hospital bill",
   cars: "Car rental",
@@ -66,6 +67,13 @@ const DEFAULT_TITLES: Record<string, string> = {
   forex: "Forex exchange",
   cabs: "Cab ride",
 };
+
+const PEOPLE: { name: string; initials: string }[] = [
+  { name: "Ayesha", initials: "A" },
+  { name: "Rohan", initials: "R" },
+  { name: "Priya", initials: "P" },
+  { name: "Vikram", initials: "V" },
+];
 
 function inr(value: number) {
   return "₹" + Math.round(value).toLocaleString("en-IN");
@@ -186,8 +194,11 @@ export default function HomePage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction">("home");
+  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction" | "people">("home");
   const [query, setQuery] = useState("");
+  const [sendMoneyOpen, setSendMoneyOpen] = useState(false);
+  const [sendMoneyPerson, setSendMoneyPerson] = useState<{ name: string } | null>(null);
+  const [sendMoneyAmount, setSendMoneyAmount] = useState(0);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -222,6 +233,12 @@ export default function HomePage() {
   }, []);
 
   const closeSheet = useCallback(() => setSheetCard(null), []);
+
+  const closeSendMoney = useCallback(() => {
+    setSendMoneyOpen(false);
+    setSendMoneyPerson(null);
+    setSendMoneyAmount(0);
+  }, []);
 
   const openScanner = useCallback(async () => {
     setFabOpen(false);
@@ -409,6 +426,14 @@ export default function HomePage() {
               <span className="wordmark home-brand">evenly</span>
               <div className="home-header-actions">
                 <InstallAppButton />
+                <button
+                  type="button"
+                  className="home-send-money-btn"
+                  onClick={() => setSendMoneyOpen(true)}
+                  aria-label="Send money"
+                >
+                  Send money
+                </button>
                 <span className="home-avatar" aria-hidden="true">
                   {initials}
                 </span>
@@ -617,6 +642,67 @@ export default function HomePage() {
                   </div>
                 </section>
               </motion.div>
+            ) : activeTab === "people" ? (
+              <motion.div
+                key="people-tab"
+                className="home-tab"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: EASE_OUT }}
+              >
+                <section className="home-section" aria-labelledby="home-people-title">
+                  <div className="home-section-head">
+                    <h2 id="home-people-title" className="home-section-title">
+                      People
+                    </h2>
+                    <span className="home-section-hint">
+                      {PEOPLE.length} on your list
+                    </span>
+                  </div>
+
+                  <div className="home-list">
+                    {PEOPLE.map((person) => (
+                      <motion.article
+                        key={person.name}
+                        className="home-split"
+                        initial={{ opacity: 0, y: -16, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ type: "spring", stiffness: 260, damping: 26 }}
+                      >
+                        <span
+                          className="home-split-art"
+                          style={{ background: "#E8F7EE" }}
+                        >
+                          <span
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 50,
+                              background: "#0b1444",
+                              color: "#ffffff",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 11,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {person.initials}
+                          </span>
+                        </span>
+                        <div className="home-split-info">
+                          <h3 className="home-split-title">{person.name}</h3>
+                          <p className="home-split-meta">On your list</p>
+                        </div>
+                        <div className="home-split-delta is-pos">
+                          <span className="home-split-amount">+₹0</span>
+                          <span className="home-split-note">settled up</span>
+                        </div>
+                      </motion.article>
+                    ))}
+                  </div>
+                </section>
+              </motion.div>
             ) : (
               <motion.div
                 key="transaction-tab"
@@ -758,6 +844,23 @@ export default function HomePage() {
 
           <button
             type="button"
+            className={`home-nav-item${activeTab === "people" ? " is-active" : ""}`}
+            aria-current={activeTab === "people" ? "page" : undefined}
+            onClick={() => {
+              setActiveTab("people");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <Icon>
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            </Icon>
+            <span>People</span>
+          </button>
+
+          <button
+            type="button"
             className="home-nav-item"
             onClick={() => showToast("Profile is coming soon")}
           >
@@ -880,6 +983,115 @@ export default function HomePage() {
                     Skip scan, add manually
                   </button>
                 </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {sendMoneyOpen && (
+            <motion.div
+              className="home-sheet-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) closeSendMoney();
+              }}
+            >
+              <motion.div
+                className="home-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="send-money-sheet-title"
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              >
+                <span className="home-sheet-grip" aria-hidden="true" />
+
+                <div className="home-sheet-head">
+                  <div className="home-sheet-heading">
+                    <span className="home-sheet-eyebrow">Send money</span>
+                    <h2 id="send-money-sheet-title" className="home-sheet-title">
+                      Send to a person
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="home-sheet-close"
+                    onClick={closeSendMoney}
+                    aria-label="Close send money"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <form
+                  className="home-sheet-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (sendMoneyPerson && sendMoneyAmount > 0) {
+                      const value = Math.round(sendMoneyAmount);
+                      setSplits((previous) => [
+                        {
+                          id: Date.now(),
+                          title: `Sent money to ${sendMoneyPerson.name}`,
+                          categoryKey: "visa",
+                          amount: value,
+                          meta: "You paid a transfer",
+                          delta: Math.round((value * 3) / 4),
+                        },
+                        ...previous,
+                      ]);
+                      showToast(`Sent ₹${value.toLocaleString("en-IN")} to ${sendMoneyPerson.name}`);
+                    }
+                    closeSendMoney();
+                  }}
+                >
+                  <label className="home-field">
+                    <span>Send to</span>
+                    <select
+                      value={sendMoneyPerson?.name ?? ""}
+                      onChange={(event) => {
+                        const person = PEOPLE.find((p) => p.name === event.target.value);
+                        setSendMoneyPerson(person ?? null);
+                      }}
+                      required
+                    >
+                      <option value="">Choose a person</option>
+                      {PEOPLE.map((person) => (
+                        <option key={person.name} value={person.name}>
+                          {person.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="home-field">
+                    <span>Amount</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="1"
+                      step="1"
+                      value={sendMoneyAmount > 0 ? String(sendMoneyAmount) : ""}
+                      onChange={(event) => setSendMoneyAmount(Math.round(Number(event.target.value)) || 0)}
+                      placeholder="0"
+                      required
+                    />
+                  </label>
+
+                  <div className="home-sheet-preview">
+                    <span>Transfers are split equally with you + 3 friends</span>
+                  </div>
+
+                  <button type="submit" className="home-sheet-submit">
+                    Send money
+                  </button>
+                </form>
               </motion.div>
             </motion.div>
           )}

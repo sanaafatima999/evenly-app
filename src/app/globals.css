@@ -1725,7 +1725,7 @@
     min-height: 46px;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: 12px;
   }
   .home-search {
@@ -1805,6 +1805,21 @@
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  .home-send-money-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0 2px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #6f5a4b;
+    cursor: pointer;
+    transition: color 0.18s ease;
+  }
+  .home-send-money-btn:hover {
+    color: #d94326;
   }
   .home-avatar {
     width: 36px;
@@ -2853,6 +2868,21 @@
   .home-field input:focus {
     border-color: #d94326;
     box-shadow: 0 0 0 4px rgba(217, 67, 38, 0.12);
+  }
+  .home-field select {
+    width: 100%;
+    height: 48px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    border-radius: 15px;
+    border: 1.5px solid rgba(28, 43, 74, 0.14);
+    background: #ffffff;
+    color: #0b1444;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
   .home-amount-wrap {
     position: relative;
