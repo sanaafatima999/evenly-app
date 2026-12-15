@@ -784,7 +784,7 @@ export default function HomePage() {
           <button
             type="button"
             className="home-nav-item"
-            onClick={() => showToast("Profile is coming soon")}
+            onClick={() => window.location.href = "/profile"}
           >
             <Icon>
               <circle cx="12" cy="8" r="4" />
