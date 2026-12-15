@@ -22,10 +22,10 @@ import {
 const STEP_COUNT = 4;
 
 const HEADLINES = [
-  "Everything in one place.",
+  "Trips, stays and splits - all in one place",
   "Affordable hotel rates the internet never sees.",
   "Split bills, not friendships.",
-  "Claim a welcome gift on your next stay.",
+  "Plan, book and adjust your trip in one chat",
 ] as const;
 
 /* ── Motion vocabulary ────────────────────────────────────────────── */
