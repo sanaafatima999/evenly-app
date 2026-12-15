@@ -777,3 +777,371 @@ export function SeatMiniArt({ className }: ArtProps) {
     </SvgFrame>
   );
 }
+
+/* ── Showcase cards: Hotels, Shopping, Bills, Buses, Trains, ─────── */
+/* ── Taj Mahal, Cars, Movies ─────────────────────────────────────── */
+
+/* Grand city hotel with a flag and striped awning */
+export function HotelArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="127" rx="80" ry="7" fill={OUTLINE} opacity="0.1" />
+      {/* side wings */}
+      <rect x="36" y="62" width="24" height="60" fill="#FFD9A8" stroke={OUTLINE} strokeWidth="4" strokeLinejoin="round" />
+      <rect x="140" y="62" width="24" height="60" fill="#FFD9A8" stroke={OUTLINE} strokeWidth="4" strokeLinejoin="round" />
+      <g fill="#7FD8F5" stroke={OUTLINE} strokeWidth="2.4">
+        <rect x="44" y="72" width="9" height="11" rx="2" />
+        <rect x="44" y="92" width="9" height="11" rx="2" />
+        <rect x="147" y="72" width="9" height="11" rx="2" />
+        <rect x="147" y="92" width="9" height="11" rx="2" />
+      </g>
+      {/* main block */}
+      <rect x="58" y="36" width="84" height="86" rx="4" fill="#FFF1DC" stroke={OUTLINE} strokeWidth="4.5" />
+      {/* pediment roof */}
+      <path
+        d="M50 42 100 16l50 26c3 2 2 6-2 6H52c-4 0-5-4-2-6Z"
+        fill="#1B7F8E"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="100" cy="33" r="7" fill="#FFD166" stroke={OUTLINE} strokeWidth="3" />
+      {/* flag */}
+      <path d="M100 16V5" stroke={OUTLINE} strokeWidth="3.6" strokeLinecap="round" />
+      <path
+        d="M100 6c7-3 13-3 19 0-6 3-12 4-19 2V6Z"
+        fill="#FF8C1A"
+        stroke={OUTLINE}
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      {/* windows */}
+      <g fill="#7FD8F5" stroke={OUTLINE} strokeWidth="3">
+        <rect x="69" y="54" width="15" height="12" rx="2.5" />
+        <rect x="92.5" y="54" width="15" height="12" rx="2.5" />
+        <rect x="116" y="54" width="15" height="12" rx="2.5" />
+        <rect x="69" y="74" width="15" height="12" rx="2.5" />
+        <rect x="116" y="74" width="15" height="12" rx="2.5" />
+      </g>
+      {/* door + awning */}
+      <path
+        d="M91 122V98c0-8 4-13 9-13s9 5 9 13v24H91Z"
+        fill="#FF8C1A"
+        stroke={OUTLINE}
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <path d="M86 84h28l5 10H81l5-10Z" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.2" strokeLinejoin="round" />
+      <path d="M82 126h36" stroke={OUTLINE} strokeWidth="4" strokeLinecap="round" />
+    </SvgFrame>
+  );
+}
+
+/* Paper shopping bags with a price star */
+export function ShoppingArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="128" rx="74" ry="7" fill={OUTLINE} opacity="0.1" />
+      {/* back bag */}
+      <path d="M88 42c0-13 24-13 24 0" fill="none" stroke={OUTLINE} strokeWidth="5" strokeLinecap="round" />
+      <path d="M70 40h60l7 82H63l7-82Z" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path d="M82 44l3 72M118 44l-3 72" stroke={OUTLINE} strokeWidth="2.6" opacity="0.22" />
+      {/* front-left bag */}
+      <path d="M48 72c0-12 22-12 22 0" fill="none" stroke={OUTLINE} strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M34 70h50l6 54H28l6-54Z" fill="#FFD166" stroke={OUTLINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path
+        d="m59 88 3.4 7 7.6 1.1-5.5 5.3 1.3 7.6L59 105.2 52.2 109l1.3-7.6L48 96.1l7.6-1.1L59 88Z"
+        fill="#FFFFFF"
+        stroke={OUTLINE}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* front-right bag */}
+      <path d="M138 76c0-10 18-10 18 0" fill="none" stroke={OUTLINE} strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M128 74h38l5 50h-48l5-50Z" fill="#2FA8E0" stroke={OUTLINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path d="M138 93h18M141 102h12" stroke="#D9F6FF" strokeWidth="4" strokeLinecap="round" />
+      {/* accents */}
+      <path
+        d="m162 32 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"
+        fill="#FFD166"
+        stroke={OUTLINE}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="34" cy="38" r="4.5" fill="#FF8C7A" stroke={OUTLINE} strokeWidth="2.4" />
+    </SvgFrame>
+  );
+}
+
+/* Zig-zag receipt with a rupee coin — bills, split evenly */
+export function BillsArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="127" rx="66" ry="7" fill={OUTLINE} opacity="0.1" />
+      <path
+        d="M56 22c0-5 3-8 8-8h72c5 0 8 3 8 8v98l-11-8-11 8-11-8-11 8-11-8-11 8-11-8-11 8-11-8-11 8V22Z"
+        fill="#FFFFFF"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <path d="M72 36h40" stroke={OUTLINE} strokeWidth="5.5" strokeLinecap="round" />
+      <path
+        d="M72 52h30M72 62h54M72 72h42M72 82h50"
+        stroke={OUTLINE}
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        opacity="0.32"
+      />
+      <path d="M72 94h54" stroke={OUTLINE} strokeWidth="2.8" strokeDasharray="4 5" strokeLinecap="round" opacity="0.35" />
+      <rect x="104" y="100" width="30" height="13" rx="6.5" fill="#FFD166" stroke={OUTLINE} strokeWidth="3" />
+      <path d="M74 106h18" stroke={OUTLINE} strokeWidth="4.5" strokeLinecap="round" />
+      {/* paid badge */}
+      <circle cx="140" cy="26" r="16" fill="#4CAF50" stroke={OUTLINE} strokeWidth="4" />
+      <path d="m133 26 5 5 10-11" fill="none" stroke="#FFFFFF" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      {/* rupee coin */}
+      <circle cx="68" cy="104" r="20" fill="#FFD166" stroke={OUTLINE} strokeWidth="4" />
+      <circle cx="68" cy="104" r="14" fill="none" stroke="#E0A400" strokeWidth="2.6" />
+      <text
+        x="68"
+        y="111"
+        textAnchor="middle"
+        fontSize="19"
+        fontWeight="800"
+        fill={OUTLINE}
+        fontFamily="Arial, Helvetica, sans-serif"
+      >
+        ₹
+      </text>
+    </SvgFrame>
+  );
+}
+
+/* Chunky teal intercity bus */
+export function BusArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="126" rx="76" ry="8" fill={OUTLINE} opacity="0.1" />
+      {/* roof route sign */}
+      <rect x="72" y="24" width="56" height="16" rx="5" fill="#0B1444" stroke={OUTLINE} strokeWidth="3.2" />
+      <path d="M84 32h32" stroke="#FFD166" strokeWidth="4" strokeLinecap="round" />
+      {/* body */}
+      <rect x="24" y="38" width="152" height="74" rx="18" fill="#1B7F8E" stroke={OUTLINE} strokeWidth="4.5" />
+      <path d="M42 42h116c4 0 6 2 6 5-38-4-86-4-128 0 0-3 2-5 6-5Z" fill="#3DA3B3" />
+      {/* gold stripe */}
+      <rect x="26" y="80" width="148" height="9" fill="#FFD166" />
+      {/* windows */}
+      <g fill="#8FDCF5" stroke={OUTLINE} strokeWidth="3.5">
+        <rect x="38" y="50" width="28" height="25" rx="6" />
+        <rect x="74" y="50" width="28" height="25" rx="6" />
+        <rect x="110" y="50" width="28" height="25" rx="6" />
+      </g>
+      <path d="M45 55c3-2 7-2 10-1" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.8" fill="none" />
+      {/* door */}
+      <rect x="144" y="50" width="20" height="44" rx="5" fill="#8FDCF5" stroke={OUTLINE} strokeWidth="3.5" />
+      <path d="M154 50v44" stroke={OUTLINE} strokeWidth="2.6" />
+      {/* lights */}
+      <circle cx="170" cy="100" r="6" fill="#FFD166" stroke={OUTLINE} strokeWidth="3" />
+      <rect x="26" y="92" width="7" height="10" rx="3" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="2.6" />
+      {/* wheels */}
+      <circle cx="62" cy="112" r="17" fill={OUTLINE} />
+      <circle cx="62" cy="112" r="8" fill="#D9EEF7" />
+      <circle cx="142" cy="112" r="17" fill={OUTLINE} />
+      <circle cx="142" cy="112" r="8" fill="#D9EEF7" />
+      {/* puffs */}
+      <circle cx="15" cy="102" r="5" fill="#FFFFFF" stroke="#B9E3F4" strokeWidth="3" />
+      <circle cx="7" cy="94" r="3.5" fill="#FFFFFF" stroke="#B9E3F4" strokeWidth="2.5" />
+    </SvgFrame>
+  );
+}
+
+/* Front-facing bullet train on rails */
+export function TrainArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      {/* rails + sleepers */}
+      <path d="M20 130h160M28 118h144" stroke={OUTLINE} strokeWidth="4" strokeLinecap="round" />
+      <path d="M48 117v13M76 117v13M100 117v13M124 117v13M152 117v13" stroke={OUTLINE} strokeWidth="3.5" strokeLinecap="round" />
+      {/* speed lines */}
+      <path d="M18 56h18M8 70h24M20 84h12" stroke={OUTLINE} strokeWidth="3.6" strokeLinecap="round" opacity="0.3" />
+      <circle cx="174" cy="40" r="4" fill="#FFD166" stroke={OUTLINE} strokeWidth="2.4" />
+      {/* dome body */}
+      <path
+        d="M48 114V66c0-24 22-42 52-42s52 18 52 42v48H48Z"
+        fill="#FFFFFF"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      {/* blue face panel */}
+      <path
+        d="M48 84V66c0-24 22-42 52-42s52 18 52 42v18H48Z"
+        fill="#2FA8E0"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M48 84h104"
+        stroke={OUTLINE}
+        strokeWidth="3.4"
+      />
+      {/* nose band */}
+      <rect x="48" y="84" width="104" height="13" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.6" />
+      {/* windshield */}
+      <path
+        d="M66 64c0-16 13-27 34-27s34 11 34 27v4c0 4-3 6-7 6H73c-4 0-7-2-7-6v-4Z"
+        fill="#8FDCF5"
+        stroke={OUTLINE}
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      <path d="M78 55c4-8 11-13 21-14" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
+      {/* headlights */}
+      <circle cx="68" cy="106" r="6" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="3" />
+      <circle cx="132" cy="106" r="6" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="3" />
+      <circle cx="66.5" cy="104.5" r="1.8" fill="#FFF4E2" />
+      <circle cx="130.5" cy="104.5" r="1.8" fill="#FFF4E2" />
+    </SvgFrame>
+  );
+}
+
+/* Taj Mahal with dome, minarets and a reflecting pool */
+export function TajMahalArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <circle cx="162" cy="28" r="13" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.5" />
+      {/* trees */}
+      <path d="M24 120c-5-10-3-21 4-27 7 6 9 17 4 27Z" fill="#4CAF50" stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M176 120c-5-10-3-21 4-27 7 6 9 17 4 27Z" fill="#4CAF50" stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" />
+      {/* ground */}
+      <ellipse cx="100" cy="122" rx="86" ry="11" fill="#F4D9A6" stroke={OUTLINE} strokeWidth="4" />
+      {/* minarets */}
+      <g fill="#FFF7EA" stroke={OUTLINE} strokeWidth="3.8" strokeLinejoin="round">
+        <rect x="34" y="44" width="12" height="74" rx="5" />
+        <rect x="154" y="44" width="12" height="74" rx="5" />
+      </g>
+      <path d="M31 64h18M31 90h18M151 64h18M151 90h18" stroke={OUTLINE} strokeWidth="3.4" strokeLinecap="round" />
+      <path
+        d="M40 30c5 5 7 8 7 12 0 3-3 5-7 5s-7-2-7-5c0-4 2-7 7-12ZM160 30c5 5 7 8 7 12 0 3-3 5-7 5s-7-2-7-5c0-4 2-7 7-12Z"
+        fill="#FFF7EA"
+        stroke={OUTLINE}
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      {/* side wings */}
+      <rect x="50" y="80" width="22" height="42" fill="#FFEFD9" stroke={OUTLINE} strokeWidth="4" strokeLinejoin="round" />
+      <rect x="128" y="80" width="22" height="42" fill="#FFEFD9" stroke={OUTLINE} strokeWidth="4" strokeLinejoin="round" />
+      {/* main facade */}
+      <rect x="70" y="66" width="60" height="56" fill="#FFF7EA" stroke={OUTLINE} strokeWidth="4.5" />
+      {/* side arches */}
+      <path d="M76 122V99c0-5 3-9 7-9s7 4 7 9v23H76Z" fill="#FFD166" stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M110 122V99c0-5 3-9 7-9s7 4 7 9v23h-14Z" fill="#FFD166" stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" />
+      {/* central arch */}
+      <path d="M88 122V95c0-9 5-16 12-16s12 7 12 16v27H88Z" fill="#1B7F8E" stroke={OUTLINE} strokeWidth="3.5" strokeLinejoin="round" />
+      {/* onion dome */}
+      <path
+        d="M100 16c6 12 22 24 22 40 0 10-10 16-22 16s-22-6-22-16c0-16 16-28 22-40Z"
+        fill="#FFF7EA"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <path d="M86 62c4 6 9 9 14 9s10-3 14-9" fill="none" stroke="#FFD9B0" strokeWidth="3" strokeLinecap="round" />
+      <path d="M100 16V6" stroke={OUTLINE} strokeWidth="3.6" strokeLinecap="round" />
+      <circle cx="100" cy="5" r="3.4" fill="#FFD166" stroke={OUTLINE} strokeWidth="2.4" />
+      {/* chhatri domes on wings */}
+      <path
+        d="M61 70c2 4 7 6 7 10 0 3-3 5-7 5s-7-2-7-5c0-4 5-6 7-10ZM139 70c2 4 7 6 7 10 0 3-3 5-7 5s-7-2-7-5c0-4 5-6 7-10Z"
+        fill="#FFEFD9"
+        stroke={OUTLINE}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* reflecting pool */}
+      <rect x="80" y="124" width="40" height="7" rx="3.5" fill="#7FD8F5" stroke={OUTLINE} strokeWidth="3" />
+      <path d="M88 127.5h10M104 127.5h8" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+    </SvgFrame>
+  );
+}
+
+/* Cute coral hatchback for road trips */
+export function CarArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="126" rx="76" ry="8" fill={OUTLINE} opacity="0.1" />
+      {/* motion lines */}
+      <path d="M14 60h16M8 72h22" stroke={OUTLINE} strokeWidth="3.6" strokeLinecap="round" opacity="0.3" />
+      {/* cabin */}
+      <path
+        d="M58 74c8-20 24-34 44-34h14c18 0 32 14 42 34H58Z"
+        fill="#FF6B57"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M72 72c6-13 16-21 29-21h11c11 0 21 8 27 21H72Z"
+        fill="#8FDCF5"
+        stroke={OUTLINE}
+        strokeWidth="3.4"
+        strokeLinejoin="round"
+      />
+      <path d="M118 52v20" stroke={OUTLINE} strokeWidth="3" />
+      {/* body */}
+      <path
+        d="M26 100c0-14 10-24 26-26l10-2h76l10 2c16 2 26 12 26 26v10c0 6-4 10-10 10H36c-6 0-10-4-10-10v-10Z"
+        fill="#FF6B57"
+        stroke={OUTLINE}
+        strokeWidth="4.5"
+        strokeLinejoin="round"
+      />
+      <path d="M44 84c22-6 78-8 118 0" stroke="#FFB3A8" strokeWidth="5" strokeLinecap="round" fill="none" opacity="0.85" />
+      {/* door + handle */}
+      <path d="M108 76v38" stroke={OUTLINE} strokeWidth="3.2" strokeLinecap="round" />
+      <rect x="118" y="86" width="14" height="5" rx="2.5" fill={OUTLINE} />
+      {/* lights */}
+      <circle cx="170" cy="92" r="7" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.2" />
+      <rect x="27" y="86" width="8" height="7" rx="3" fill="#FFD166" stroke={OUTLINE} strokeWidth="2.6" />
+      {/* bumpers */}
+      <path d="M22 110h10M168 110h10" stroke={OUTLINE} strokeWidth="5" strokeLinecap="round" />
+      {/* wheels */}
+      <circle cx="64" cy="112" r="19" fill={OUTLINE} />
+      <circle cx="64" cy="112" r="8" fill="#D9EEF7" />
+      <circle cx="146" cy="112" r="19" fill={OUTLINE} />
+      <circle cx="146" cy="112" r="8" fill="#D9EEF7" />
+    </SvgFrame>
+  );
+}
+
+/* Clapperboard with a striped popcorn tub */
+export function MovieArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="128" rx="72" ry="7" fill={OUTLINE} opacity="0.1" />
+      {/* slate board */}
+      <rect x="42" y="60" width="104" height="62" rx="10" fill="#12205E" stroke={OUTLINE} strokeWidth="4.5" />
+      <rect x="54" y="96" width="50" height="6" rx="3" fill="#7FD8F5" />
+      <rect x="54" y="107" width="34" height="6" rx="3" fill="#FFD166" />
+      <path d="M54 78h42" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" opacity="0.92" />
+      {/* hinged clapper top */}
+      <g transform="rotate(-9 100 46)">
+        <rect x="36" y="34" width="116" height="22" rx="6" fill="#FFFFFF" stroke={OUTLINE} strokeWidth="4.5" />
+        <path
+          d="M50 34 40 56h16l10-22H50ZM82 34 72 56h16l10-22H82ZM114 34l-10 22h16l10-22h-16Z"
+          fill={OUTLINE}
+        />
+      </g>
+      <circle cx="44" cy="59" r="6" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="3.4" />
+      {/* popcorn tub */}
+      <circle cx="140" cy="75" r="9" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.2" />
+      <circle cx="156" cy="71" r="9" fill="#FFF2BF" stroke={OUTLINE} strokeWidth="3.2" />
+      <circle cx="170" cy="77" r="8" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.2" />
+      <circle cx="148" cy="81" r="8" fill="#FFF2BF" stroke={OUTLINE} strokeWidth="3.2" />
+      <path d="M128 85h48l-7 39h-34l-7-39Z" fill="#FFFFFF" stroke={OUTLINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path d="M139 86l3 37M153 86l3 37M146 86v37" stroke="#FF8C1A" strokeWidth="7" />
+      <path d="M128 85h48l-7 39h-34l-7-39Z" fill="none" stroke={OUTLINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path d="M132 93h40" stroke={OUTLINE} strokeWidth="3" opacity="0.2" />
+    </SvgFrame>
+  );
+}

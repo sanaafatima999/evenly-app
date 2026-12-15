@@ -637,98 +637,279 @@
     box-shadow: 0 20px 32px -14px rgba(217, 48, 37, 0.75);
   }
 
-  /* ── Screen 1: fan of 5 overlapping cards ───────────────────────── */
-  .ob-fan {
+  /* ── Luxury ambient layer: drifting orbs + gold dust ────────────── */
+  .ob-ambient {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .ob-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(44px);
+    will-change: transform;
+  }
+  .ob-orb--one {
+    top: -70px;
+    left: -90px;
+    width: 260px;
+    height: 260px;
+    background: radial-gradient(
+      circle,
+      rgba(255, 160, 100, 0.55) 0%,
+      rgba(255, 160, 100, 0) 70%
+    );
+  }
+  .ob-orb--two {
+    top: 32%;
+    right: -110px;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(
+      circle,
+      rgba(255, 209, 102, 0.45) 0%,
+      rgba(255, 209, 102, 0) 70%
+    );
+  }
+  .ob-orb--three {
+    bottom: -110px;
+    left: 12%;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(
+      circle,
+      rgba(127, 216, 245, 0.3) 0%,
+      rgba(127, 216, 245, 0) 70%
+    );
+  }
+
+  .ob-spark {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      #fffaf0 0%,
+      #ffcf6b 55%,
+      rgba(255, 207, 107, 0) 78%
+    );
+    box-shadow: 0 0 10px 2px rgba(255, 207, 107, 0.5);
+    opacity: 0;
+    animation: ob-twinkle 4.8s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+  @keyframes ob-twinkle {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.4) translateY(0);
+    }
+    50% {
+      opacity: 0.95;
+      transform: scale(1.15) translateY(-8px);
+    }
+  }
+
+  /* Headline: word-by-word mask reveal */
+  .ob-word-mask {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding: 0.04em 0.03em 0.14em;
+    margin: -0.04em -0.03em -0.14em;
+  }
+  .ob-word {
+    display: inline-block;
+    will-change: transform;
+  }
+
+  /* ── Screen 1: drifting showcase of animated category cards ─────── */
+  .ob-marquee {
     position: relative;
     width: 100%;
     height: 100%;
-    --fan-w: clamp(74px, 22vw, 88px);
-    --fan-h: clamp(104px, 30vw, 122px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(2px, 0.8vw, 6px);
+    perspective: 900px;
+    perspective-origin: 50% 42%;
+    --mcard-w: clamp(92px, 26vw, 106px);
+    --mcard-h: clamp(118px, 33.5vw, 138px);
+    --mcard-gap: clamp(9px, 2.8vw, 13px);
+    --mcard-row-pad: clamp(8px, 2.4vw, 12px);
   }
 
-  .ob-fan-slot {
+  .ob-marquee-glow {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: var(--fan-w);
-    height: var(--fan-h);
-    margin-left: calc(var(--fan-w) / -2);
-    margin-top: calc(var(--fan-h) / -2 - 16px);
-    transform-origin: 50% 62%;
+    width: min(340px, 92vw);
+    height: min(280px, 76vw);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(255, 190, 130, 0.42) 0%,
+      rgba(255, 205, 150, 0.2) 45%,
+      rgba(255, 215, 170, 0) 72%
+    );
+    pointer-events: none;
+    z-index: 0;
   }
 
-  .ob-slot--stays {
-    --x: 0px;
-    --y: -6px;
-    --r: 0deg;
-    z-index: 6;
+  .ob-marquee-row {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    padding: var(--mcard-row-pad) 0;
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
   }
-  .ob-slot--cabs {
-    --x: calc(clamp(46px, 16vw, 68px) * -1);
-    --y: 14px;
-    --r: -8deg;
-    z-index: 5;
+  .ob-marquee-row--a {
+    transform: rotateX(10deg) rotateZ(-2.2deg);
   }
-  .ob-slot--forex {
-    --x: clamp(46px, 16vw, 68px);
-    --y: 14px;
-    --r: 8deg;
-    z-index: 4;
-  }
-  .ob-slot--flights {
-    --x: calc(clamp(86px, 29.5vw, 122px) * -1);
-    --y: 46px;
-    --r: -17deg;
-    z-index: 3;
-  }
-  .ob-slot--visa {
-    --x: clamp(86px, 29.5vw, 122px);
-    --y: 46px;
-    --r: 17deg;
-    z-index: 2;
+  .ob-marquee-row--b {
+    transform: rotateX(10deg) rotateZ(2.2deg);
   }
 
-  .ob-fan-card {
+  .ob-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: ob-marquee-left 46s linear infinite;
+    will-change: transform;
+  }
+  .ob-marquee-row--b .ob-marquee-track {
+    animation-name: ob-marquee-right;
+    animation-duration: 54s;
+  }
+  .ob-marquee:hover .ob-marquee-track,
+  .ob-marquee-row:active .ob-marquee-track {
+    animation-play-state: paused;
+  }
+  @keyframes ob-marquee-left {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @keyframes ob-marquee-right {
+    from {
+      transform: translate3d(-50%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .ob-mcard {
+    position: relative;
+    flex: none;
     box-sizing: border-box;
-    width: 100%;
-    height: 100%;
+    width: var(--mcard-w);
+    height: var(--mcard-h);
+    margin-right: var(--mcard-gap);
     padding: 6px 6px 8px;
-    border-radius: 19px;
-    background: #ffffff;
-    border: 1px solid rgba(28, 43, 74, 0.09);
-    box-shadow: 0 20px 30px -16px rgba(120, 60, 20, 0.42),
-      0 4px 10px -4px rgba(28, 43, 74, 0.14);
+    border-radius: 20px;
+    background: linear-gradient(165deg, #ffffff 0%, #fff9f2 100%);
+    border: 1px solid rgba(28, 43, 74, 0.1);
+    box-shadow:
+      0 18px 26px -16px rgba(120, 60, 20, 0.48),
+      0 5px 12px -7px rgba(28, 43, 74, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
+    align-items: stretch;
     gap: 5px;
-    transform: translate(var(--x), var(--y)) rotate(var(--r));
+    overflow: hidden;
+    will-change: transform;
+    transition: box-shadow 0.4s;
+  }
+  .ob-mcard::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    pointer-events: none;
+  }
+  .ob-mcard::after {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    left: -70%;
+    width: 46%;
+    background: linear-gradient(
+      100deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.75) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: skewX(-18deg);
+    animation: ob-sheen 8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.58s);
+    pointer-events: none;
+    opacity: 0;
+  }
+  @keyframes ob-sheen {
+    0%,
+    58% {
+      transform: translateX(0) skewX(-18deg);
+      opacity: 0;
+    }
+    64% {
+      opacity: 1;
+    }
+    86%,
+    100% {
+      transform: translateX(420%) skewX(-18deg);
+      opacity: 0;
+    }
   }
 
-  .ob-fan-art {
+  .ob-mcard-art {
+    position: relative;
     width: 100%;
     flex: 1;
     min-height: 0;
-    border-radius: 13px;
+    border-radius: 14px;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: inset 0 0 0 1px rgba(28, 43, 74, 0.06);
   }
-  .ob-fan-art svg {
+  .ob-mcard-art svg {
     width: 100%;
     height: 100%;
     display: block;
   }
-
-  .ob-fan-label {
+  .ob-mcard-label {
     font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
-    font-size: clamp(10px, 2.9vw, 11.5px);
+    font-size: clamp(10px, 2.8vw, 11.5px);
     font-weight: 700;
     line-height: 1;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.005em;
     color: #0b1444;
+    text-align: center;
+    white-space: nowrap;
     padding-bottom: 1px;
   }
 
@@ -1241,6 +1422,12 @@
       padding-top: 6px;
       padding-bottom: 4px;
     }
+    .ob-marquee {
+      --mcard-w: 88px;
+      --mcard-h: 110px;
+      --mcard-gap: 9px;
+      --mcard-row-pad: 8px;
+    }
   }
 
   @media (min-width: 700px) {
@@ -1249,6 +1436,18 @@
     }
     .ob-modal-backdrop {
       align-items: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ob-marquee-track,
+    .ob-mcard::after,
+    .ob-spark {
+      animation: none;
+    }
+    .ob-mcard::after,
+    .ob-spark {
+      opacity: 0;
     }
   }
 }

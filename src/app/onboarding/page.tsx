@@ -14,15 +14,15 @@ import {
 import InstallAppButton from "~/components/pwa/InstallAppButton";
 import {
   BungalowMiniArt,
-  CheckInMiniArt,
+  TaxiArt,
   ForexArt,
+  PlaneArt,
+  VisaArt,
   HotelMiniArt,
   HotelRoomArt,
-  PlaneArt,
+  CheckInMiniArt,
   SeatMiniArt,
-  TaxiArt,
   VillaArt,
-  VisaArt,
 } from "~/components/onboarding/illustrations";
 
 const STEP_COUNT = 4;
@@ -34,123 +34,232 @@ const HEADLINES = [
   "Claim a welcome gift on your next stay.",
 ] as const;
 
-/* ── Motion variants ──────────────────────────────────────────────── */
+/* ── Motion vocabulary ────────────────────────────────────────────── */
+
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE_IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 
 const SHARED_TRANSITION = {
   type: "spring" as const,
-  stiffness: 230,
-  damping: 26,
-  mass: 0.9,
+  stiffness: 170,
+  damping: 24,
+  mass: 1,
 };
 
 const slideVariants: Variants = {
   enter: (direction: number) => ({
-    x: direction >= 0 ? 56 : -56,
+    x: direction >= 0 ? 88 : -88,
     opacity: 0,
+    scale: 0.94,
+    filter: "blur(8px)",
   }),
   center: {
     x: 0,
     opacity: 1,
+    scale: 1,
+    filter: "blur(0px)",
     transition: {
-      x: { type: "spring", stiffness: 280, damping: 30, mass: 0.9 },
-      opacity: { duration: 0.22 },
+      x: { type: "spring", stiffness: 170, damping: 24, mass: 1 },
+      scale: { type: "spring", stiffness: 170, damping: 24, mass: 1 },
+      opacity: { duration: 0.5, ease: EASE_OUT },
+      filter: { duration: 0.5, ease: EASE_OUT },
     },
   },
   exit: (direction: number) => ({
-    x: direction >= 0 ? -44 : 44,
+    x: direction >= 0 ? -64 : 64,
     opacity: 0,
+    scale: 0.95,
+    filter: "blur(6px)",
     transition: {
-      x: { duration: 0.24, ease: [0.4, 0, 0.2, 1] },
-      opacity: { duration: 0.18 },
+      x: { duration: 0.42, ease: EASE_IN_OUT },
+      scale: { duration: 0.42, ease: EASE_IN_OUT },
+      opacity: { duration: 0.32, ease: EASE_IN_OUT },
+      filter: { duration: 0.36, ease: EASE_IN_OUT },
     },
   }),
 };
 
-const listVariants: Variants = {
+const fanListVariants: Variants = {
   hidden: {},
-  show: {
-    transition: { staggerChildren: 0.075, delayChildren: 0.08 },
-  },
+  show: { transition: { staggerChildren: 0.085, delayChildren: 0.16 } },
+};
+
+const villaListVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.1, delayChildren: 0.1 } },
+};
+
+const chatListVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.09, delayChildren: 0.12 } },
+};
+
+const feedVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.2, delayChildren: 0.3 } },
 };
 
 const popVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.55, y: 20 },
+  hidden: { opacity: 0, scale: 0.68, y: 36, rotate: -3 },
   show: {
     opacity: 1,
     scale: 1,
     y: 0,
-    transition: { type: "spring", stiffness: 300, damping: 19, mass: 0.7 },
+    rotate: 0,
+    transition: { type: "spring", stiffness: 170, damping: 18, mass: 0.9 },
   },
 };
 
 const backVariants: Variants = {
-  hidden: { opacity: 0, y: 22, rotate: 0, scale: 0.78 },
+  hidden: { opacity: 0, y: 46, rotate: 0, scale: 0.78 },
   show: (card: { y: number; rotate: number; scale: number }) => ({
     opacity: 1,
     y: card.y,
     rotate: card.rotate,
     scale: card.scale,
-    transition: { type: "spring", stiffness: 240, damping: 22 },
+    transition: { type: "spring", stiffness: 150, damping: 21, mass: 0.9 },
   }),
 };
 
 const peekVariants: Variants = {
-  hidden: { opacity: 0, y: 34, scale: 0.78 },
+  hidden: { opacity: 0, y: 42, scale: 0.72 },
   show: (rotate: number) => ({
     opacity: 1,
     y: 0,
     scale: 1,
     rotate,
-    transition: { type: "spring", stiffness: 280, damping: 17 },
+    transition: { type: "spring", stiffness: 170, damping: 17, mass: 0.9 },
   }),
 };
 
 const bubbleVariants: Variants = {
-  hidden: { opacity: 0, y: 38, scale: 0.9 },
+  hidden: { opacity: 0, y: 48, scale: 0.86 },
   show: {
     opacity: 1,
     y: 0,
     scale: 1,
     transition: {
       type: "spring",
-      stiffness: 240,
+      stiffness: 180,
       damping: 20,
-      delay: 0.34,
+      mass: 0.95,
+      delay: 0.5,
     },
   },
 };
 
-const feedVariants: Variants = {
-  hidden: {},
-  show: {
-    transition: { staggerChildren: 0.16, delayChildren: 0.18 },
-  },
-};
-
 const msgVariants: Variants = {
-  hidden: { opacity: 0, y: 18, scale: 0.94 },
+  hidden: { opacity: 0, y: 24, scale: 0.94 },
   show: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { type: "spring", stiffness: 300, damping: 22 },
+    transition: { type: "spring", stiffness: 190, damping: 21, mass: 0.9 },
   },
 };
 
 const receiptVariants: Variants = {
-  hidden: { opacity: 0, y: 26, scale: 0.95 },
+  hidden: { opacity: 0, y: 44, scale: 0.93, rotateX: 16 },
   show: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { type: "spring", stiffness: 260, damping: 24 },
+    rotateX: 0,
+    transition: { type: "spring", stiffness: 170, damping: 22, mass: 0.95 },
+  },
+};
+
+const wordContainerVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.055, delayChildren: 0.16 } },
+};
+
+const wordVariants: Variants = {
+  hidden: { y: "118%", rotate: 2.5, opacity: 0 },
+  show: {
+    y: "0%",
+    rotate: 0,
+    opacity: 1,
+    transition: { duration: 0.9, ease: EASE_OUT },
   },
 };
 
 const RECEIPT_WAVE =
-  "M0 0H300V5" +
-  "q-9.375 11-18.75 0".repeat(16) +
-  "Z";
+  "M0 0H300V5" + "q-9.375 11-18.75 0".repeat(16) + "Z";
+
+/* ── Ambient luxury layer: drifting orbs ──────────────────────────── */
+
+const SPARKLES = [
+  { left: "12%", top: "24%", size: 5, delay: "0s", duration: "4.6s" },
+  { left: "86%", top: "20%", size: 4, delay: "1.4s", duration: "5.2s" },
+  { left: "8%", top: "52%", size: 3.5, delay: "2.6s", duration: "4.2s" },
+  { left: "90%", top: "47%", size: 5, delay: "0.9s", duration: "5.6s" },
+  { left: "20%", top: "66%", size: 3, delay: "3.1s", duration: "4.8s" },
+  { left: "79%", top: "63%", size: 4, delay: "2s", duration: "5s" },
+  { left: "50%", top: "15%", size: 3.5, delay: "1.1s", duration: "4.4s" },
+] as const;
+
+function AmbientLayer() {
+  return (
+    <div className="ob-ambient" aria-hidden="true">
+      <motion.span
+        className="ob-orb ob-orb--one"
+        animate={{ x: [0, 26, -12, 0], y: [0, -20, 14, 0], scale: [1, 1.08, 0.96, 1] }}
+        transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.span
+        className="ob-orb ob-orb--two"
+        animate={{ x: [0, -22, 10, 0], y: [0, 18, -16, 0], scale: [1, 0.94, 1.07, 1] }}
+        transition={{ duration: 19, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.span
+        className="ob-orb ob-orb--three"
+        animate={{ x: [0, 16, -18, 0], y: [0, -14, 8, 0], scale: [1, 1.05, 0.95, 1] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+      />
+      {SPARKLES.map((sparkle, index) => (
+        <span
+          key={index}
+          className="ob-spark"
+          style={{
+            left: sparkle.left,
+            top: sparkle.top,
+            width: sparkle.size,
+            height: sparkle.size,
+            animationDelay: sparkle.delay,
+            animationDuration: sparkle.duration,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ── Headline: word-by-word mask reveal ───────────────────────────── */
+
+function LuxuryHeadline({ text }: { text: string }) {
+  const words = text.split(" ");
+  return (
+    <motion.h1
+      className="ob-headline"
+      aria-label={text}
+      variants={wordContainerVariants}
+      initial="hidden"
+      animate="show"
+    >
+      {words.map((word, index) => (
+        <span key={`${word}-${index}`}>
+          <span className="ob-word-mask" aria-hidden="true">
+            <motion.span className="ob-word" variants={wordVariants}>
+              {word}
+            </motion.span>
+          </span>
+          {index < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </motion.h1>
+  );
+}
 
 /* ── Screen 1: fan of five overlapping travel cards ───────────────── */
 
@@ -170,38 +279,51 @@ const FAN_CARDS: {
 ];
 
 function TravelFan() {
+  const reduceMotion = useReducedMotion();
+
   return (
     <motion.div
       className="ob-fan"
-      variants={listVariants}
+      variants={fanListVariants}
       initial="hidden"
       animate="show"
     >
-      {FAN_CARDS.map(({ key, label, Art, tint }) => (
+      {FAN_CARDS.map(({ key, label, Art, tint }, index) => (
         <motion.div
           key={key}
           className={`ob-fan-slot ob-slot--${key}`}
           variants={popVariants}
         >
-          {key === "stays" ? (
-            <motion.div
-              layoutId="ob-stays-card"
-              className="ob-fan-card"
-              transition={SHARED_TRANSITION}
-            >
-              <div className="ob-fan-art" style={{ background: tint }}>
-                <Art />
+          <motion.div
+            className="ob-float"
+            animate={reduceMotion ? undefined : { y: [0, -5, 0] }}
+            transition={{
+              duration: 4.8 + index * 0.4,
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: 1 + index * 0.16,
+            }}
+          >
+            {key === "stays" ? (
+              <motion.div
+                layoutId="ob-stays-card"
+                className="ob-fan-card"
+                transition={SHARED_TRANSITION}
+              >
+                <div className="ob-fan-art" style={{ background: tint }}>
+                  <Art />
+                </div>
+                <span className="ob-fan-label">{label}</span>
+              </motion.div>
+            ) : (
+              <div className="ob-fan-card">
+                <div className="ob-fan-art" style={{ background: tint }}>
+                  <Art />
+                </div>
+                <span className="ob-fan-label">{label}</span>
               </div>
-              <span className="ob-fan-label">{label}</span>
-            </motion.div>
-          ) : (
-            <div className="ob-fan-card">
-              <div className="ob-fan-art" style={{ background: tint }}>
-                <Art />
-              </div>
-              <span className="ob-fan-label">{label}</span>
-            </div>
-          )}
+            )}
+          </motion.div>
         </motion.div>
       ))}
     </motion.div>
@@ -214,12 +336,12 @@ const VILLA_BACK_CARDS = [
   {
     key: "far",
     className: "ob-villa-back--far",
-    custom: { y: -50, rotate: -8, scale: 0.92 },
+    custom: { y: -16, rotate: -7, scale: 0.9 },
   },
   {
     key: "mid",
     className: "ob-villa-back--mid",
-    custom: { y: -32, rotate: 6, scale: 0.96 },
+    custom: { y: -8, rotate: 5, scale: 0.96 },
   },
 ] as const;
 
@@ -227,7 +349,7 @@ function VillaStack() {
   return (
     <motion.div
       className="ob-villa-stack"
-      variants={listVariants}
+      variants={villaListVariants}
       initial="hidden"
       animate="show"
     >
@@ -283,7 +405,7 @@ function ConciergeChat() {
   return (
     <motion.div
       className="ob-chat-stage"
-      variants={listVariants}
+      variants={chatListVariants}
       initial="hidden"
       animate="show"
     >
@@ -345,7 +467,10 @@ function StayGiftFeed() {
       <motion.div
         className="ob-receipt"
         variants={receiptVariants}
-        style={{ transformOrigin: "0% 0%" }}
+        style={{
+          transformPerspective: 900,
+          transformOrigin: "50% 0%",
+        }}
       >
         <div className="ob-receipt-card">
           <div className="ob-receipt-art">
@@ -398,11 +523,11 @@ export default function OnboardingPage() {
   }, []);
 
   const skip = useCallback(() => {
-    router.push("/signin");
+    router.push("/home");
   }, [router]);
 
   const finish = useCallback(() => {
-    router.push("/signin");
+    router.push("/home");
   }, [router]);
 
   useEffect(() => {
@@ -429,9 +554,15 @@ export default function OnboardingPage() {
     <MotionConfig reducedMotion="user">
       <div className="ob-screen">
         <div className="ob-glow" aria-hidden="true" />
+        <AmbientLayer />
 
         <div className="ob-inner">
-          <header className="ob-header">
+          <motion.header
+            className="ob-header"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.05 }}
+          >
             <span className="wordmark ob-brand">evenly</span>
             <div className="ob-header-actions">
               <InstallAppButton />
@@ -439,7 +570,7 @@ export default function OnboardingPage() {
                 Skip
               </button>
             </div>
-          </header>
+          </motion.header>
 
           <div className="ob-body">
             <motion.div
@@ -474,25 +605,17 @@ export default function OnboardingPage() {
 
             <div className="ob-copy">
               <div className="ob-copy-inner">
-                <motion.h1
-                  key={index}
-                  className="ob-headline"
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 260,
-                    damping: 24,
-                    delay: 0.06,
-                  }}
-                >
-                  {HEADLINES[index]}
-                </motion.h1>
+                <LuxuryHeadline key={index} text={HEADLINES[index]} />
               </div>
             </div>
           </div>
 
-          <footer className="ob-footer">
+          <motion.footer
+            className="ob-footer"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, ease: EASE_OUT, delay: 0.18 }}
+          >
             <LayoutGroup id="ob-dots">
               <div className="ob-dots" aria-label="Onboarding progress">
                 {Array.from({ length: STEP_COUNT }).map((_, dotIndex) => {
@@ -512,8 +635,9 @@ export default function OnboardingPage() {
                           className="ob-dot-active"
                           transition={{
                             type: "spring",
-                            stiffness: 420,
-                            damping: 32,
+                            stiffness: 320,
+                            damping: 30,
+                            mass: 0.9,
                           }}
                         />
                       ) : (
@@ -526,31 +650,40 @@ export default function OnboardingPage() {
             </LayoutGroup>
 
             <div className="ob-controls">
-              {index > 0 && (
-                <motion.button
-                  type="button"
-                  className="ob-back"
-                  onClick={() => step(-1)}
-                  aria-label="Previous step"
-                  initial={{ opacity: 0, scale: 0.7 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+              <AnimatePresence initial={false}>
+                {index > 0 && (
+                  <motion.button
+                    key="back"
+                    type="button"
+                    className="ob-back"
+                    onClick={() => step(-1)}
+                    aria-label="Previous step"
+                    initial={{ opacity: 0, scale: 0.6, width: 0 }}
+                    animate={{ opacity: 1, scale: 1, width: 54 }}
+                    exit={{ opacity: 0, scale: 0.6, width: 0 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 24,
+                      mass: 0.9,
+                    }}
                   >
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </motion.button>
-              )}
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                  </motion.button>
+                )}
+              </AnimatePresence>
 
               {isLast ? (
                 <button
@@ -558,7 +691,7 @@ export default function OnboardingPage() {
                   className="ob-next ob-final"
                   onClick={finish}
                 >
-                  Sign in
+                  Go to home
                 </button>
               ) : (
                 <button
@@ -570,7 +703,7 @@ export default function OnboardingPage() {
                 </button>
               )}
             </div>
-          </footer>
+          </motion.footer>
         </div>
       </div>
     </MotionConfig>
