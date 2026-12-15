@@ -27,6 +27,21 @@ export default function SignInPage() {
       setSubmitting(true);
       // TODO: connect to backend auth endpoint (e.g. POST /api/users/login)
       await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Derive initials from the email (e.g. john.doe@example.com → "JD")
+      const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
+      const initials = localPart
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0].toUpperCase())
+        .join("");
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("evenly-initials", initials || "AK");
+        localStorage.setItem("evenly-email", email.trim());
+      }
+
       setSuccess("You're signed in.");
       router.push("/onboarding");
     } catch {

@@ -150,8 +150,20 @@ function ScanIcon() {
 /* ── Page ─────────────────────────────────────────────────────────── */
 
 export default function HomePage() {
-  const storedInitials = typeof window !== "undefined" ? localStorage.getItem("evenly-initials") : null;
-  const defaultInitials = storedInitials ?? "AK";
+  // Derive initials from stored value or the login email
+  let defaultInitials = "AK";
+  if (typeof window !== "undefined") {
+    const storedInitials = localStorage.getItem("evenly-initials");
+    if (storedInitials) {
+      defaultInitials = storedInitials;
+    } else {
+      const email = localStorage.getItem("evenly-email");
+      if (email) {
+        const localPart = email.split("@")[0].replace(/[._-]/g, " ");
+        defaultInitials = localPart.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "AK";
+      }
+    }
+  }
   const [initials, setInitials] = useState(defaultInitials);
 
   const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
