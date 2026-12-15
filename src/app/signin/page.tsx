@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SignInPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,9 +28,9 @@ export default function SignInPage() {
       // TODO: connect to backend auth endpoint (e.g. POST /api/users/login)
       await new Promise((resolve) => setTimeout(resolve, 500));
       setSuccess("You're signed in.");
+      router.push("/onboarding");
     } catch {
       setError("Something went wrong. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   }

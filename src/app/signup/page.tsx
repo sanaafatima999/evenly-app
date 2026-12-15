@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SignUpPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,9 +37,9 @@ export default function SignUpPage() {
       // TODO: connect to backend signup endpoint
       await new Promise((resolve) => setTimeout(resolve, 500));
       setSuccess("Account created successfully.");
+      router.push("/onboarding");
     } catch {
       setError("Something went wrong. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   }

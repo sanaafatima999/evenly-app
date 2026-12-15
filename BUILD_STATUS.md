@@ -1,39 +1,25 @@
-# Evenly Next.js App - Build Status
+# Evenly Next.js App — Build Status
 
-## ✅ Fixed: TailwindCSS `bg-primary` Utility Class Error
+## Current state
 
-The following `bg-primary` occurrences were changed from direct utility class to `var()` function call:
+- `npx next build` passes; routes: `/`, `/onboarding`, `/signin`, `/signup`, `/manifest.webmanifest` and the API placeholders.
+- TailwindCSS v4 is wired through `@tailwindcss/turbopack` in `next.config.ts`. `src/app/globals.css` starts with `@import "tailwindcss";` and loads the legacy theme from `tailwind.config.ts` via `@config`.
+- No `@apply` rules are used; component classes are written as plain CSS inside `@layer components`.
 
-| File | Line | Change |
-|------|------|--------|
-| `src/components/expenses/ExpenseList.tsx` | 118 | `bg-primary` → `bg-[var(--primary-color)]` |
-| `src/components/groups/GroupList.tsx` | 99 | `bg-primary` → `bg-[var(--primary-color)]` |
-| `src/components/settlements/SettlementList.tsx` | 118 | `bg-primary` → `bg-[var(--primary-color)]` |
+## Onboarding + PWA
 
-## Note: Valid TailwindCSS Syntax Remaining
+- `/onboarding`: 4-screen swipeable carousel built with Framer Motion (`framer-motion`), Playfair Display headlines, custom flat vector SVG illustrations.
+- Sign in / sign up redirect to `/onboarding` after the simulated auth delay.
+- PWA: `src/app/manifest.ts`, `public/sw.js` (registered in production only by `PwaProvider`), icons in `public/icons/`, and `InstallAppButton` with `beforeinstallprompt` + iOS/desktop fallback instructions.
 
-The following `bg-primary` usages remain and are **valid** Tailwind CSS v4 syntax:
-
-- `bg-primary/5` - Background color with 20% opacity (historically used in page components)
-- `focus-ring-primary` - Focus ring effect (uses `primary` color from tailwind.config.ts)
-
-These remaining usages do **not** cause the "Cannot apply unknown utility class" error.
-
-## Tech Stack
-
-- **Next.js 16** with App Router
-- **TailwindCSS 4** with Turbopack
-- **React 19** + **React DOM 19**
-- **TypeScript**
-
-## API Routes (Connected to Backend)
+## API routes (placeholders)
 
 - `GET/POST /api/expenses`
 - `GET/POST /api/settlements`
 - `GET/POST /api/groups`
 - `GET/POST /api/users`
 
-## Running the App
+## Running the app
 
 ```bash
 cd C:\Users\Abdullah\OneDrive\Pictures\evenly-next
@@ -41,4 +27,4 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 in your browser
+Open http://localhost:3000 in your browser.
