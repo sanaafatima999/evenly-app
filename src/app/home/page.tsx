@@ -19,6 +19,8 @@ type Split = {
   delta: number;
 };
 
+const AIRPLANE_EMOJI = "✈️";
+
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const INITIAL_SPLITS: Split[] = [
@@ -491,6 +493,28 @@ export default function HomePage() {
           <span className="home-orb home-orb--one" />
           <span className="home-orb home-orb--two" />
         </div>
+
+        <motion.div
+          className="home-airplane"
+          initial="start"
+          animate="fly"
+          exit="end"
+          whileHover={{}}
+          whileTap={{}}
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: "50%",
+            transform: "translateX(-50%)",
+            width: 40,
+            height: 24,
+            fontSize: 24,
+            zIndex: 0,
+          }}
+          transition={{ type: "spring", duration: 1 }}
+        >
+          ✈️
+        </motion.div>
 
         <div className="home-inner">
           <header className="home-header">
