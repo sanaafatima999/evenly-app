@@ -14,7 +14,7 @@ The following `bg-primary` occurrences were changed from direct utility class to
 
 The following `bg-primary` usages remain and are **valid** Tailwind CSS v4 syntax:
 
-- `bg-primary/5` - Background color with 20% opacity (used in signin, signup, create-group, and page components)
+- `bg-primary/5` - Background color with 20% opacity (historically used in page components)
 - `focus-ring-primary` - Focus ring effect (uses `primary` color from tailwind.config.ts)
 
 These remaining usages do **not** cause the "Cannot apply unknown utility class" error.

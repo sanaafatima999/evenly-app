@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 export default function SignInPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setSuccess("");
 
     if (!email.trim() || !password) {
       setError("Please enter your email and password.");
@@ -25,7 +25,7 @@ export default function SignInPage() {
       setSubmitting(true);
       // TODO: connect to backend auth endpoint (e.g. POST /api/users/login)
       await new Promise((resolve) => setTimeout(resolve, 500));
-      router.push("/create-group");
+      setSuccess("You're signed in.");
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -133,6 +133,16 @@ export default function SignInPage() {
               style={{ background: "#fdecec", color: "#b42318" }}
             >
               {error}
+            </p>
+          )}
+
+          {success && (
+            <p
+              role="status"
+              className="mt-4 rounded-xl px-4 py-3 text-sm"
+              style={{ background: "#e6f5f0", color: "#0f6b52" }}
+            >
+              {success}
             </p>
           )}
 

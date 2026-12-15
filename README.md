@@ -38,8 +38,7 @@ evenly-next/
 │   │   │   ├── settlements/    # Settlement API
 │   │   │   └── groups/         # Group API
 │   │   ├── signin/             # Sign in page
-│   │   ├── signup/             # Sign up page
-│   │   └── create-group/       # Create group page
+│   │   └── signup/             # Sign up page
 │   ├── components/             # React components
 │   │   ├── expenses/           # ExpenseList component
 │   │   ├── groups/             # GroupList component
