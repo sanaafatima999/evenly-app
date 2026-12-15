@@ -24,7 +24,7 @@ function InitialsAvatar({ initials }: { initials: string }) {
         width: 36,
         height: 36,
         borderRadius: 50,
-        background: "#0b1444",
+        background: "#6c5ce7",
         color: "#ffffff",
         fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif",
         fontSize: 11.5,
@@ -237,8 +237,22 @@ export default function ProfilePage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="profile-screen">
-        <header className="profile-header">
+      <div
+        className="profile-screen"
+        style={{
+          backgroundColor: "#0b0e17",
+          color: "#e8d5f0",
+          minHeight: "100vh",
+        }}
+      >
+        <header
+          className="profile-header"
+          style={{
+            background: "rgba(108, 92, 231, 0.1)",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            padding: "12px 20px",
+          }}
+        >
           <div className="profile-header-left">
             <InitialsAvatar initials={initials} />
             <button className="edit-initials-btn">Edit initials</button>
@@ -248,7 +262,7 @@ export default function ProfilePage() {
           </div>
         </header>
 
-        <nav className="profile-nav">
+        <nav className="profile-nav" style={{display: "flex", flexDirection: "column", gap: 2, padding: "8px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.1)"}}>
           {tabs.map((t) => (
             <button
               key={t}
@@ -271,15 +285,6 @@ export default function ProfilePage() {
               <p className="payment-method-desc">
                 Link your bank account or card
               </p>
-              <div className="home-scan-viewport profile-qr">
-                <div className="profile-qr-frame" aria-hidden="true">
-                  <span className="home-scan-corner tl" />
-                  <span className="home-scan-corner tr" />
-                  <span className="home-scan-corner bl" />
-                  <span className="home-scan-corner br" />
-                  <span className="home-scan-line" />
-                </div>
-              </div>
             </div>
           )}
 
