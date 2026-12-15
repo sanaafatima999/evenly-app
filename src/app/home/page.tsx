@@ -486,23 +486,6 @@ export default function HomePage() {
 
         <div className="home-inner">
           <header className="home-header">
-            <div className="home-header-top">
-              <span className="wordmark home-brand">evenly</span>
-              <div className="home-header-actions">
-                <InstallAppButton />
-                <button
-                  type="button"
-                  className="home-send-money-btn"
-                  onClick={() => setSendMoneyOpen(true)}
-                  aria-label="Send money"
-                >
-                  Send money
-                </button>
-                <span className="home-avatar" aria-hidden="true">
-                  {initials}
-                </span>
-              </div>
-            </div>
             <form
               className="home-search"
               role="search"
