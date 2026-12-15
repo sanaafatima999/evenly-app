@@ -15,7 +15,18 @@ type ProfileTab =
 
 const DEFAULT_INITIALS = "AK";
 
-function InitialsAvatar({ initials }: { initials: string }) {
+// 2D animal avatar options
+const ANIMAL_AVATARS = [
+  { emoji: "🐱", name: "Cat" },
+  { emoji: "🐶", name: "Dog" },
+  { emoji: "🐼", name: "Panda" },
+  { emoji: "🦊", name: "Fox" },
+  { emoji: "🐧", name: "Penguin" },
+  { emoji: "🦉", name: "Owl" },
+];
+
+function InitialsAvatar({ initials, animalIndex }: { initials: string; animalIndex: number }) {
+  const animal = ANIMAL_AVATARS[animalIndex];
   return (
     <span
       className="home-avatar"
@@ -24,19 +35,22 @@ function InitialsAvatar({ initials }: { initials: string }) {
         width: 36,
         height: 36,
         borderRadius: 50,
-        background: "#6c5ce7",
-        color: "#ffffff",
+        background: animalIndex >= 0 ? "#e8d5f0" : "#6c5ce7",
+        color: animalIndex >= 0 ? "#6c5ce7" : "#ffffff",
         fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif",
-        fontSize: 11.5,
+        fontSize: animalIndex >= 0 ? 11 : 11.5,
         fontWeight: 700,
         letterSpacing: 0.02,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
         border: "2px solid #ffffff",
-        boxShadow: "0 8px 16px -8px rgba(11, 20, 68, 0.55)",
+        boxShadow: animalIndex >= 0 ? "0 8px 16px -8px rgba(232, 213, 240, 0.55)" : "0 8px 16px -8px rgba(11, 20, 68, 0.55)",
       }}
     >
+      {animalIndex >= 0 ? (
+        <span style={{ marginRight: 4 }}>{animal.emoji}</span>
+      ) : null}
       {initials.split("").map((c, i) => (i < 2 ? <span key={i} style={{ marginRight: i === 0 ? 4 : 0 }}>{c}</span> : null))}
     </span>
   );
@@ -91,6 +105,7 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState(phoneValue);
 
   const [tab, setTab] = useState<ProfileTab>("account");
+  const [animalIdx, setAnimalIdx] = useState(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -100,19 +115,28 @@ export default function ProfilePage() {
     }
   }, [initials, name, phone]);
 
-  const tabs: ProfileTab[] = ["account", "payment", "coupon", "preference", "security", "about", "help"];
+  const tabs: ProfileTab[] = [
+    "payment",
+    "coupon",
+    "preference",
+    "security",
+    "about",
+    "help",
+    "account",
+  ];
 
   const tabNames: Record<ProfileTab, string> = {
-    account: "Account",
     payment: "Payment method",
     coupon: "Coupon",
     preference: "Preference & security",
     security: "Security",
     about: "About",
     help: "Help & support",
+    account: "Account",
   };
 
-  const accountContent = (
+  // Personal info content - displayed at the top of profile page
+  const personalInfoContent = (
     <div className="profile-section">
       <h2 className="profile-section-title">Personal info</h2>
 
@@ -140,10 +164,6 @@ export default function ProfilePage() {
           inputMode="tel"
         />
       </div>
-
-      <ProfileIconUpload onUpload={(file) => {
-        // TODO: upload profile photo
-      }} />
     </div>
   );
 
@@ -175,8 +195,6 @@ export default function ProfilePage() {
           );
         })}
       </div>
-
-
     </div>
   );
 
@@ -190,7 +208,7 @@ export default function ProfilePage() {
 
   const preferenceContent = (
     <div className="profile-section">
-      <h2 className="profile-section-title">Preference &amp; security</h2>
+      <h2 className="profile-section-title">Preference & security</h2>
       <div className="preference-tabs">
         <button className="pref-tab active">Biometrics and screen lock</button>
         <button className="pref-tab">Change passcode</button>
@@ -220,20 +238,53 @@ export default function ProfilePage() {
 
   const helpContent = (
     <div className="profile-section">
-      <h2 className="profile-section-title">Help &amp; support</h2>
+      <h2 className="profile-section-title">Help & support</h2>
       <p>Contact support or view help articles</p>
     </div>
   );
 
   const profileContents: Record<ProfileTab, React.ReactNode> = {
-    account: accountContent,
     payment: paymentContent,
     coupon: couponContent,
     preference: preferenceContent,
     security: securityContent,
     about: aboutContent,
     help: helpContent,
+    account: personalInfoContent,
   };
+
+  // Compute active state for stacked nav
+  const activeIndex = tabs.indexOf(tab);
+
+  // Stacked nav items - one column, vertical layout
+  const navItems = tabs.map((t, i) => ({
+    key: t,
+    name: tabNames[t],
+    isActive: i === activeIndex,
+  }));
+
+  // Simple button styles - no problematic textAlign
+  const navBtnStyle = {
+    background: "none",
+    border: "none",
+    color: "#e8d5f0",
+    padding: "8px 12px",
+    borderRadius: 0,
+    fontSize: 13,
+    fontWeight: 500,
+    cursor: "pointer",
+    width: "100%",
+    margin: "0 0 2px 0",
+  };
+
+  const activeBtnStyle = {
+    ...navBtnStyle,
+    color: "#6c5ce7",
+    background: "rgba(108, 92, 231, 0.25)",
+  };
+
+  // Use a fixed animal index (or could use useEffect to set random on mount)
+  const fixedAnimalIdx = 0;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -251,51 +302,65 @@ export default function ProfilePage() {
             background: "rgba(108, 92, 231, 0.1)",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             padding: "12px 20px",
+            position: "relative",
           }}
         >
-          <div className="profile-header-left">
-            <InitialsAvatar initials={initials} />
-            <button className="edit-initials-btn">Edit initials</button>
-          </div>
-          <div className="profile-header-right">
+          {/* Back button in top left corner */}
+          <button
+            type="button"
+            className="back-btn"
+            style={{
+              position: "absolute",
+              left: "16px",
+              top: "16px",
+              background: "none",
+              border: "none",
+              color: "#e8d5f0",
+              fontSize: 20,
+              cursor: "pointer",
+              zIndex: 10,
+            }}
+            aria-label="Go back"
+          >
+            ←
+          </button>
+
+          {/* Avatar on the right side with animal options */}
+          <div className="profile-header-right" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "12px" }}>
+            <InitialsAvatar initials={initials} animalIndex={fixedAnimalIdx} />
+            <button
+              className="edit-initials-btn"
+              style={{ color: "#6c5ce7", borderColor: "#6c5ce7", padding: "4px 8px" }}
+            >
+              Edit initials
+            </button>
             <InstallAppButton />
           </div>
         </header>
 
         <nav className="profile-nav" style={{display: "flex", flexDirection: "column", gap: 2, padding: "8px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.1)"}}>
-          {tabs.map((t) => (
+          {navItems.map((item) => (
             <button
-              key={t}
-              className={"profile-nav-item" + (tab === t ? " is-active" : "")}
-              onClick={() => setTab(t)}
+              key={item.key}
+              className="profile-nav-item"
+              style={item.isActive ? activeBtnStyle : navBtnStyle}
+              onClick={() => setTab(item.key as ProfileTab)}
               role="tab"
-              aria-controls={"profile-content-" + t}
             >
-              {tabNames[t]}
+              {item.name}
             </button>
           ))}
         </nav>
 
-        <main className="profile-main">
+        <main className="profile-main" style={{ padding: "20px" }}>
           {profileContents[tab]}
 
-          {tab === "payment" && (
-            <div className="profile-section">
-              <h2 className="profile-section-title">Payment method</h2>
-              <p className="payment-method-desc">
-                Link your bank account or card
-              </p>
+          {/* Refer and earn button */}
+          {tab === "account" && (
+            <div className="profile-section" style={{ marginTop: "16px", width: "100%" }}>
+              <button className="get-rewards-btn">Refer and earn</button>
             </div>
           )}
-
-          <div className="profile-section">
-            <button className="get-rewards-btn">Refer and earn</button>
-          </div>
-
-          <div className="profile-section">
-            <button className="profile-logout-btn">Logout</button>
-            <button className="profile-delete-btn">Delete account</button>
-          </div>
         </main>
       </div>
     </MotionConfig>
