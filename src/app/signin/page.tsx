@@ -40,6 +40,10 @@ export default function SignInPage() {
       if (typeof window !== "undefined") {
         localStorage.setItem("evenly-initials", initials || "AK");
         localStorage.setItem("evenly-email", email.trim());
+        // Store the first word of the email local part as the display name
+        const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
+        const words = localPart.split(" ").filter(Boolean);
+        localStorage.setItem("evenly-name", words[0] ?? "");
       }
 
       setSuccess("You're signed in.");

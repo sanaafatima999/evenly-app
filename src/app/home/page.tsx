@@ -149,21 +149,32 @@ function ScanIcon() {
 
 /* ── Page ─────────────────────────────────────────────────────────── */
 
-export default function HomePage() {
-  // Derive initials from stored value or the login email
-  let defaultInitials = "AK";
-  if (typeof window !== "undefined") {
-    const storedInitials = localStorage.getItem("evenly-initials");
-    if (storedInitials) {
-      defaultInitials = storedInitials;
-    } else {
-      const email = localStorage.getItem("evenly-email");
-      if (email) {
-        const localPart = email.split("@")[0].replace(/[._-]/g, " ");
-        defaultInitials = localPart.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "AK";
-      }
-    }
+// Derive the display name and initials from stored values or the login email
+function deriveProfile() {
+  if (typeof window === "undefined") {
+    return { displayName: "Ayesha", initials: "AK" };
   }
+  const storedName = localStorage.getItem("evenly-name");
+  const email = localStorage.getItem("evenly-email");
+  if (storedName) {
+    return { displayName: storedName.split(" ")[0], initials: localStorage.getItem("evenly-initials") ?? deriveInitialsFromEmail(email) };
+  }
+  if (email) {
+    const localPart = email.split("@")[0].replace(/[._-]/g, " ");
+    const words = localPart.split(" ").filter(Boolean);
+    return { displayName: words[0] ?? "Ayesha", initials: deriveInitialsFromEmail(email) };
+  }
+  return { displayName: "Ayesha", initials: "AK" };
+}
+
+function deriveInitialsFromEmail(email: string | null): string {
+  if (!email) return "AK";
+  const localPart = email.split("@")[0].replace(/[._-]/g, " ");
+  return localPart.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "AK";
+}
+
+export default function HomePage() {
+  const { displayName, initials: defaultInitials } = deriveProfile();
   const [initials, setInitials] = useState(defaultInitials);
 
   const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
@@ -521,7 +532,7 @@ export default function HomePage() {
                   Goa long weekend · 12–15 Dec
                 </span>
                 <h1 className="home-greeting">
-                  Good evening, <span>Ayesha.</span>
+                  Good evening, <span>{displayName}.</span>
                 </h1>
                 <p className="home-sub">
                   Dinner, trips, bills — all settled up with friends.
