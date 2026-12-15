@@ -4,7 +4,9 @@ import {
   BungalowMiniArt,
   BusArt,
   CarArt,
+  FoodPlateArt,
   ForexArt,
+  HospitalArt,
   HotelArt,
   MovieArt,
   PlaneArt,
@@ -25,8 +27,8 @@ export type CategoryCard = {
 };
 
 /**
- * The travel + lifestyle + bills card set shown in the onboarding showcase
- * (and reused on the home screen for quick splitting).
+ * Every kind of shared expense — travel, food, bills, nights out —
+ * shown in the onboarding showcase and reused on the home screen.
  */
 export const SHOWCASE_CARDS: CategoryCard[] = [
   { key: "visa", label: "Visa", Art: VisaArt, tint: "#E4F5F7" },
@@ -37,8 +39,10 @@ export const SHOWCASE_CARDS: CategoryCard[] = [
   { key: "buses", label: "Buses", Art: BusArt, tint: "#FFF6D8" },
   { key: "trains", label: "Trains", Art: TrainArt, tint: "#E6F3FB" },
   { key: "taj", label: "Taj Mahal", Art: TajMahalArt, tint: "#FFE9D6" },
+  { key: "food", label: "Food", Art: FoodPlateArt, tint: "#FFF3E0" },
+  { key: "hospital", label: "Hospital", Art: HospitalArt, tint: "#FDEDEC" },
   { key: "cars", label: "Cars", Art: CarArt, tint: "#FDE9E4" },
-  { key: "movies", label: "Movies", Art: MovieArt, tint: "#EEE9FF" },
+  { key: "movies", label: "Movie Tickets", Art: MovieArt, tint: "#EEE9FF" },
   { key: "stays", label: "Stays", Art: BungalowMiniArt, tint: "#C9F1FC" },
   { key: "forex", label: "Forex", Art: ForexArt, tint: "#E6F7EC" },
   { key: "cabs", label: "Cabs", Art: TaxiArt, tint: "#FFF3D6" },

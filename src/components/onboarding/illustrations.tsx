@@ -1145,3 +1145,144 @@ export function MovieArt({ className }: ArtProps) {
     </SvgFrame>
   );
 }
+
+/* Top-down dinner plate with rice, curry, lemon, fork and spoon */
+export function FoodPlateArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="127" rx="74" ry="8" fill={OUTLINE} opacity="0.1" />
+
+      {/* steam */}
+      <path
+        d="M82 24c-5-5 5-9 0-15M100 20c-5-5 5-9 0-15M118 24c-5-5 5-9 0-15"
+        stroke="#E7B295"
+        strokeWidth="3.8"
+        strokeLinecap="round"
+        fill="none"
+      />
+
+      {/* fork */}
+      <path
+        d="M21 32v15M28 32v15M35 32v15"
+        stroke={OUTLINE}
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <rect x="25.2" y="56" width="5.6" height="54" rx="2.8" fill="#E3ECF5" stroke={OUTLINE} strokeWidth="3.4" />
+      <path
+        d="M19 45c0-4 3-6.5 9-6.5s9 2.5 9 6.5v5c0 4.5-3.4 7.5-7.4 7.5h-3.2c-4 0-7.4-3-7.4-7.5v-5Z"
+        fill="#E3ECF5"
+        stroke={OUTLINE}
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+
+      {/* spoon */}
+      <ellipse cx="172" cy="45" rx="9.5" ry="12.5" fill="#E3ECF5" stroke={OUTLINE} strokeWidth="3.6" />
+      <rect x="169.2" y="56" width="5.6" height="54" rx="2.8" fill="#E3ECF5" stroke={OUTLINE} strokeWidth="3.4" />
+      <ellipse cx="172" cy="45" rx="4.4" ry="7" fill="#FFFFFF" opacity="0.55" />
+
+      {/* plate */}
+      <circle cx="100" cy="80" r="48" fill="#FFFFFF" stroke={OUTLINE} strokeWidth="4.5" />
+      <circle cx="100" cy="80" r="38.5" fill="#FFF8EE" stroke="#EAD7C2" strokeWidth="2.6" />
+
+      {/* rice */}
+      <path
+        d="M63 88c-2.5-13 7.5-23 20-23 11.5 0 20 8.5 20 19.5 0 8-5.5 13.5-13 13.5H75.5c-6.5 0-11.5-4-12.5-10Z"
+        fill="#FFFEFB"
+        stroke={OUTLINE}
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M73 78c2-2 4.5-1.5 6.5 0M84 74c2-2 4.5-1.5 6.5 0M78 88c2-2 4.5-1.5 6.5 0M90 85c2-2 4.5-1.5 6.5 0"
+        stroke="#E4D4C2"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        fill="none"
+      />
+
+      {/* curry bowl */}
+      <circle cx="121" cy="83" r="19.5" fill="#FF8C1A" stroke={OUTLINE} strokeWidth="4" />
+      <circle cx="121" cy="83" r="12.8" fill="#FFB347" />
+      <path
+        d="M114 82c3-3 7-3 10-1M118 90c3 1 6 .5 8-1.5"
+        stroke="#FFF3D6"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <circle cx="118" cy="78" r="1.9" fill="#4CAF50" />
+      <circle cx="126" cy="86" r="1.9" fill="#4CAF50" />
+
+      {/* lemon wedge */}
+      <circle cx="67" cy="54" r="11.5" fill="#FFE066" stroke={OUTLINE} strokeWidth="3.4" />
+      <circle cx="67" cy="54" r="6.6" fill="#FFF6C9" />
+      <path d="M67 43.5v21M56.5 54h21" stroke="#F0BE3A" strokeWidth="2.2" />
+
+      {/* coriander on rice */}
+      <ellipse cx="96" cy="72" rx="5" ry="3.2" fill="#4CAF50" stroke={OUTLINE} strokeWidth="2.2" transform="rotate(-24 96 72)" />
+      <ellipse cx="88" cy="67" rx="4.4" ry="2.8" fill="#6CC56F" stroke={OUTLINE} strokeWidth="2.2" transform="rotate(18 88 67)" />
+    </SvgFrame>
+  );
+}
+
+/* Cartoon hospital with a red cross sign for medical bills */
+export function HospitalArt({ className }: ArtProps) {
+  return (
+    <SvgFrame viewBox="0 0 200 140" className={className}>
+      <ellipse cx="100" cy="128" rx="78" ry="8" fill={OUTLINE} opacity="0.1" />
+
+      {/* side wings */}
+      <rect x="24" y="74" width="32" height="50" rx="8" fill="#DDF2FB" stroke={OUTLINE} strokeWidth="4.5" />
+      <rect x="144" y="74" width="32" height="50" rx="8" fill="#DDF2FB" stroke={OUTLINE} strokeWidth="4.5" />
+      <g fill="#8FDCF5" stroke={OUTLINE} strokeWidth="3">
+        <rect x="32" y="84" width="14" height="12" rx="3" />
+        <rect x="32" y="102" width="14" height="12" rx="3" />
+        <rect x="154" y="84" width="14" height="12" rx="3" />
+        <rect x="154" y="102" width="14" height="12" rx="3" />
+      </g>
+
+      {/* main building */}
+      <rect x="50" y="52" width="100" height="72" rx="10" fill="#FFFFFF" stroke={OUTLINE} strokeWidth="4.5" />
+      <rect x="46" y="52" width="108" height="13" rx="6.5" fill="#7FD8F5" stroke={OUTLINE} strokeWidth="4" />
+
+      {/* windows */}
+      <g fill="#8FDCF5" stroke={OUTLINE} strokeWidth="3.2">
+        <rect x="62" y="76" width="16" height="14" rx="3" />
+        <rect x="122" y="76" width="16" height="14" rx="3" />
+        <rect x="62" y="98" width="16" height="14" rx="3" />
+        <rect x="122" y="98" width="16" height="14" rx="3" />
+      </g>
+      <path d="M64 80l4 4M126 80l4 4" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.8" />
+
+      {/* entrance */}
+      <rect x="84" y="96" width="32" height="28" rx="5" fill="#D6F0FA" stroke={OUTLINE} strokeWidth="4" />
+      <path d="M100 98v25" stroke={OUTLINE} strokeWidth="3" />
+      <circle cx="94" cy="111" r="1.8" fill={OUTLINE} />
+      <circle cx="106" cy="111" r="1.8" fill={OUTLINE} />
+      <rect x="78" y="92" width="44" height="8" rx="4" fill="#FFD166" stroke={OUTLINE} strokeWidth="3.2" />
+
+      {/* cross sign */}
+      <circle cx="100" cy="36" r="20" fill="#FFFFFF" stroke={OUTLINE} strokeWidth="4.5" />
+      <path
+        d="M95.5 24h9v5.5H110v9h-5.5V44h-9v-5.5H90v-9h5.5V24Z"
+        fill="#FF5A4E"
+        stroke={OUTLINE}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+
+      {/* tiny pulse line accent */}
+      <path
+        d="M14 60h14l4-8 6 16 4-8h12"
+        fill="none"
+        stroke="#FF6B57"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.85"
+      />
+    </SvgFrame>
+  );
+}

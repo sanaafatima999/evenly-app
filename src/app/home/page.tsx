@@ -35,7 +35,7 @@ const INITIAL_SPLITS: Split[] = [
   {
     id: 2,
     title: "Dinner at Vinayak",
-    categoryKey: "bills",
+    categoryKey: "food",
     amount: 1850,
     meta: "Rohan paid · your share",
     delta: -462,
@@ -59,6 +59,8 @@ const DEFAULT_TITLES: Record<string, string> = {
   buses: "Bus tickets",
   trains: "Train tickets",
   taj: "Taj Mahal tickets",
+  food: "Dinner with friends",
+  hospital: "Hospital bill",
   cars: "Car rental",
   movies: "Movie night",
   stays: "Stay booking",
@@ -254,7 +256,7 @@ export default function HomePage() {
                 Good evening, <span>Ayesha.</span>
               </h1>
               <p className="home-sub">
-                Everything for your trip, all settled up.
+                Dinner, trips, bills — all settled up with friends.
               </p>
             </motion.section>
 

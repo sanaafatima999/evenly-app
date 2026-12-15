@@ -12,25 +12,19 @@ import {
   type Variants,
 } from "framer-motion";
 import InstallAppButton from "~/components/pwa/InstallAppButton";
+import { SHOWCASE_CARDS } from "~/components/onboarding/cards";
 import {
-  BungalowMiniArt,
-  TaxiArt,
-  ForexArt,
-  PlaneArt,
-  VisaArt,
-  HotelMiniArt,
+  FoodPlateArt,
   HotelRoomArt,
-  CheckInMiniArt,
-  SeatMiniArt,
   VillaArt,
 } from "~/components/onboarding/illustrations";
 
 const STEP_COUNT = 4;
 
 const HEADLINES = [
-  "Everything travel in one place.",
-  "Member-only hotel rates the internet never sees.",
-  "Travels with you every step of the trip.",
+  "Everything in one place.",
+  "Affordable hotel rates the internet never sees.",
+  "Split dinner with friends, down to the last rupee.",
   "Claim a welcome gift on your next stay.",
 ] as const;
 
@@ -38,13 +32,6 @@ const HEADLINES = [
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const EASE_IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
-
-const SHARED_TRANSITION = {
-  type: "spring" as const,
-  stiffness: 170,
-  damping: 24,
-  mass: 1,
-};
 
 const slideVariants: Variants = {
   enter: (direction: number) => ({
@@ -79,11 +66,6 @@ const slideVariants: Variants = {
   }),
 };
 
-const fanListVariants: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.085, delayChildren: 0.16 } },
-};
-
 const villaListVariants: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.1, delayChildren: 0.1 } },
@@ -91,7 +73,7 @@ const villaListVariants: Variants = {
 
 const chatListVariants: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.09, delayChildren: 0.12 } },
+  show: { transition: { staggerChildren: 0.1, delayChildren: 0.12 } },
 };
 
 const feedVariants: Variants = {
@@ -100,13 +82,13 @@ const feedVariants: Variants = {
 };
 
 const popVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.68, y: 36, rotate: -3 },
+  hidden: { opacity: 0, scale: 0.68, y: 32, rotate: -2 },
   show: {
     opacity: 1,
     scale: 1,
     y: 0,
     rotate: 0,
-    transition: { type: "spring", stiffness: 170, damping: 18, mass: 0.9 },
+    transition: { type: "spring", stiffness: 190, damping: 19, mass: 0.9 },
   },
 };
 
@@ -121,19 +103,8 @@ const backVariants: Variants = {
   }),
 };
 
-const peekVariants: Variants = {
-  hidden: { opacity: 0, y: 42, scale: 0.72 },
-  show: (rotate: number) => ({
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    rotate,
-    transition: { type: "spring", stiffness: 170, damping: 17, mass: 0.9 },
-  }),
-};
-
 const bubbleVariants: Variants = {
-  hidden: { opacity: 0, y: 48, scale: 0.86 },
+  hidden: { opacity: 0, y: 36, scale: 0.9 },
   show: {
     opacity: 1,
     y: 0,
@@ -141,9 +112,9 @@ const bubbleVariants: Variants = {
     transition: {
       type: "spring",
       stiffness: 180,
-      damping: 20,
+      damping: 21,
       mass: 0.95,
-      delay: 0.5,
+      delay: 0.42,
     },
   },
 };
@@ -171,7 +142,9 @@ const receiptVariants: Variants = {
 
 const wordContainerVariants: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.055, delayChildren: 0.16 } },
+  show: (delay: number) => ({
+    transition: { staggerChildren: 0.055, delayChildren: delay },
+  }),
 };
 
 const wordVariants: Variants = {
@@ -237,12 +210,13 @@ function AmbientLayer() {
 
 /* ── Headline: word-by-word mask reveal ───────────────────────────── */
 
-function LuxuryHeadline({ text }: { text: string }) {
+function LuxuryHeadline({ text, delay = 0.16 }: { text: string; delay?: number }) {
   const words = text.split(" ");
   return (
     <motion.h1
       className="ob-headline"
       aria-label={text}
+      custom={delay}
       variants={wordContainerVariants}
       initial="hidden"
       animate="show"
@@ -261,76 +235,54 @@ function LuxuryHeadline({ text }: { text: string }) {
   );
 }
 
-/* ── Screen 1: fan of five overlapping travel cards ───────────────── */
+/* ── Screen 1: image-only cards flowing top to bottom ─────────────── */
 
-type ArtComponent = React.ComponentType<{ className?: string }>;
+const FLOW_COLUMNS = [0, 1, 2].map((column) =>
+  SHOWCASE_CARDS.filter((_, index) => index % 3 === column),
+);
 
-const FAN_CARDS: {
-  key: string;
-  label: string;
-  Art: ArtComponent;
-  tint: string;
-}[] = [
-  { key: "stays", label: "Stays", Art: BungalowMiniArt, tint: "#C9F1FC" },
-  { key: "cabs", label: "Cabs", Art: TaxiArt, tint: "#FFF3D6" },
-  { key: "forex", label: "Forex", Art: ForexArt, tint: "#E6F7EC" },
-  { key: "flights", label: "Flights", Art: PlaneArt, tint: "#E1F4FD" },
-  { key: "visa", label: "Visa", Art: VisaArt, tint: "#E4F5F7" },
-];
-
-function TravelFan() {
-  const reduceMotion = useReducedMotion();
-
+function CardFlow() {
   return (
-    <motion.div
-      className="ob-fan"
-      variants={fanListVariants}
-      initial="hidden"
-      animate="show"
+    <div
+      className="ob-vflow"
+      role="img"
+      aria-label="Visa, flights, hotels, shopping, bills, buses, trains, Taj Mahal, food, hospital, cars, movie tickets, stays, forex and cabs"
     >
-      {FAN_CARDS.map(({ key, label, Art, tint }, index) => (
-        <motion.div
-          key={key}
-          className={`ob-fan-slot ob-slot--${key}`}
-          variants={popVariants}
-        >
-          <motion.div
-            className="ob-float"
-            animate={reduceMotion ? undefined : { y: [0, -5, 0] }}
-            transition={{
-              duration: 4.8 + index * 0.4,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 1 + index * 0.16,
-            }}
+      <span className="ob-vflow-glow" aria-hidden="true" />
+
+      <div className="ob-vflow-cols" aria-hidden="true">
+        {FLOW_COLUMNS.map((cards, columnIndex) => (
+          <div
+            key={columnIndex}
+            className={`ob-vflow-col ob-vflow-col--${columnIndex + 1}`}
           >
-            {key === "stays" ? (
-              <motion.div
-                layoutId="ob-stays-card"
-                className="ob-fan-card"
-                transition={SHARED_TRANSITION}
-              >
-                <div className="ob-fan-art" style={{ background: tint }}>
-                  <Art />
+            <div className="ob-vflow-track">
+              {[0, 1].map((copy) => (
+                <div key={copy} className="ob-vflow-group">
+                  {cards.map((card) => {
+                    const Art = card.Art;
+                    return (
+                      <div key={card.key} className="ob-vcard">
+                        <div
+                          className="ob-vcard-art"
+                          style={{ background: card.tint }}
+                        >
+                          <Art />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <span className="ob-fan-label">{label}</span>
-              </motion.div>
-            ) : (
-              <div className="ob-fan-card">
-                <div className="ob-fan-art" style={{ background: tint }}>
-                  <Art />
-                </div>
-                <span className="ob-fan-label">{label}</span>
-              </div>
-            )}
-          </motion.div>
-        </motion.div>
-      ))}
-    </motion.div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
-/* ── Screen 2: depth stack with overwater villa & crew price ──────── */
+/* ── Screen 2: depth stack with affordable hotel & member price ───── */
 
 const VILLA_BACK_CARDS = [
   {
@@ -365,11 +317,7 @@ function VillaStack() {
         </motion.div>
       ))}
 
-      <motion.div
-        layoutId="ob-stays-card"
-        className="ob-villa-card"
-        transition={SHARED_TRANSITION}
-      >
+      <motion.div className="ob-villa-card" variants={popVariants}>
         <div className="ob-villa-art">
           <VillaArt />
         </div>
@@ -379,7 +327,7 @@ function VillaStack() {
             <span className="ob-price-old">₹16,500</span>
           </div>
           <div className="ob-price-col ob-price-col--crew">
-            <span className="ob-price-tag">Crew</span>
+            <span className="ob-price-tag">Evenly</span>
             <span className="ob-price-new">₹12,500</span>
           </div>
         </div>
@@ -388,42 +336,79 @@ function VillaStack() {
   );
 }
 
-/* ── Screen 3: peeking cards + concierge chat bubble ──────────────── */
+/* ── Screen 3: food with friends + splitting the bill ─────────────── */
 
-const PEEK_CARDS: {
-  key: string;
-  Art: ArtComponent;
-  rotate: number;
-  className: string;
-}[] = [
-  { key: "hotel", Art: HotelMiniArt, rotate: -11, className: "ob-peek-card--left" },
-  { key: "checkin", Art: CheckInMiniArt, rotate: 0, className: "ob-peek-card--mid" },
-  { key: "seat", Art: SeatMiniArt, rotate: 11, className: "ob-peek-card--right" },
-];
+const FOOD_FRIENDS = [
+  { id: "you", label: "You", tone: "#FFD7C2" },
+  { id: "r", label: "R", tone: "#CDEFFA" },
+  { id: "m", label: "M", tone: "#FFE6A8" },
+  { id: "s", label: "S", tone: "#D9F2DF" },
+] as const;
 
-function ConciergeChat() {
+function FoodFriendsStage() {
   return (
     <motion.div
-      className="ob-chat-stage"
+      className="ob-food-stage"
       variants={chatListVariants}
       initial="hidden"
       animate="show"
     >
-      <div className="ob-peek-row">
-        {PEEK_CARDS.map(({ key, Art, rotate, className }) => (
-          <motion.div
-            key={key}
-            className={`ob-peek-card ${className}`}
-            custom={rotate}
-            variants={peekVariants}
-          >
-            <Art />
-          </motion.div>
-        ))}
+      <div className="ob-food-row">
+        <motion.div
+          className="ob-food-card ob-food-card--plate"
+          variants={popVariants}
+        >
+          <div className="ob-food-art">
+            <FoodPlateArt />
+          </div>
+          <div className="ob-food-meta">
+            <span className="ob-food-name">Dinner at Vinayak</span>
+            <span className="ob-food-price">₹1,200</span>
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="ob-food-card ob-food-card--friends"
+          variants={popVariants}
+        >
+          <div className="ob-friend-stack" aria-hidden="true">
+            {FOOD_FRIENDS.map((friend) => (
+              <span key={friend.id} style={{ background: friend.tone }}>
+                {friend.label}
+              </span>
+            ))}
+          </div>
+          <span className="ob-friends-title">You + 3 friends</span>
+          <span className="ob-friends-sub">Out for dinner</span>
+        </motion.div>
       </div>
 
-      <motion.div className="ob-bubble" variants={bubbleVariants}>
-        Can you please do my web check-in? I prefer an aisle seat.
+      <motion.div className="ob-split-card" variants={bubbleVariants}>
+        <div className="ob-split-top">
+          <div className="ob-split-heading">
+            <span className="ob-split-eyebrow">Bill split</span>
+            <span className="ob-split-title">4 people · ₹1,200</span>
+          </div>
+          <span className="ob-split-badge">1 tap</span>
+        </div>
+
+        <div className="ob-split-bar" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+
+        <div className="ob-split-foot">
+          <div className="ob-split-col">
+            <span>Each share</span>
+            <strong>₹300</strong>
+          </div>
+          <div className="ob-split-col ob-split-col--back">
+            <span>Back to you</span>
+            <strong>+₹900</strong>
+          </div>
+        </div>
       </motion.div>
     </motion.div>
   );
@@ -478,7 +463,7 @@ function StayGiftFeed() {
           </div>
           <div className="ob-receipt-body">
             <div className="ob-receipt-row">
-              <span className="ob-receipt-label">Crew exclusive rate</span>
+              <span className="ob-receipt-label">Evenly exclusive rate</span>
               <span className="ob-receipt-rate">₹6,000</span>
             </div>
             <div className="ob-receipt-row ob-receipt-total">
@@ -595,9 +580,9 @@ export default function OnboardingPage() {
                   exit="exit"
                   className="ob-slide"
                 >
-                  {index === 0 && <TravelFan />}
+                  {index === 0 && <CardFlow />}
                   {index === 1 && <VillaStack />}
-                  {index === 2 && <ConciergeChat />}
+                  {index === 2 && <FoodFriendsStage />}
                   {index === 3 && <StayGiftFeed />}
                 </motion.div>
               </AnimatePresence>
@@ -605,7 +590,11 @@ export default function OnboardingPage() {
 
             <div className="ob-copy">
               <div className="ob-copy-inner">
-                <LuxuryHeadline key={index} text={HEADLINES[index]} />
+                <LuxuryHeadline
+                  key={index}
+                  text={HEADLINES[index]}
+                  delay={index === 0 ? 1 : 0.16}
+                />
               </div>
             </div>
           </div>
