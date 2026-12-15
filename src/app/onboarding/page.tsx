@@ -143,17 +143,24 @@ const receiptVariants: Variants = {
 const wordContainerVariants: Variants = {
   hidden: {},
   show: (delay: number) => ({
-    transition: { staggerChildren: 0.055, delayChildren: delay },
+    transition: { staggerChildren: 0.06, delayChildren: delay },
   }),
 };
 
+/* Each word sweeps in from the right, sharpening from light to deep navy. */
 const wordVariants: Variants = {
-  hidden: { y: "118%", rotate: 2.5, opacity: 0 },
+  hidden: { x: 60, opacity: 0, color: "#d8c3b4", filter: "blur(4px)" },
   show: {
-    y: "0%",
-    rotate: 0,
+    x: 0,
     opacity: 1,
-    transition: { duration: 0.9, ease: EASE_OUT },
+    color: "#0b1444",
+    filter: "blur(0px)",
+    transition: {
+      x: { duration: 0.85, ease: EASE_OUT },
+      opacity: { duration: 0.4, ease: EASE_OUT },
+      color: { duration: 1.05, ease: EASE_OUT },
+      filter: { duration: 0.55, ease: EASE_OUT },
+    },
   },
 };
 
@@ -235,7 +242,7 @@ function LuxuryHeadline({ text, delay = 0.16 }: { text: string; delay?: number }
   );
 }
 
-/* ── Screen 1: image-only cards flowing top to bottom ─────────────── */
+/* ── Screen 1: endless image-only cards scrolling top to bottom ──── */
 
 const FLOW_COLUMNS = [0, 1, 2].map((column) =>
   SHOWCASE_CARDS.filter((_, index) => index % 3 === column),
@@ -593,7 +600,7 @@ export default function OnboardingPage() {
                 <LuxuryHeadline
                   key={index}
                   text={HEADLINES[index]}
-                  delay={index === 0 ? 1 : 0.16}
+                  delay={index === 0 ? 0.85 : 0.16}
                 />
               </div>
             </div>

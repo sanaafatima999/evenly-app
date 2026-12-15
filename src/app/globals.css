@@ -712,28 +712,62 @@
     }
   }
 
-  /* Headline: word-by-word mask reveal */
+  /* Headline: words sweep in from the right, light → dark */
   .ob-word-mask {
     display: inline-block;
-    overflow: hidden;
     vertical-align: bottom;
     padding: 0.04em 0.03em 0.14em;
     margin: -0.04em -0.03em -0.14em;
   }
   .ob-word {
     display: inline-block;
-    will-change: transform;
+    will-change: transform, color, opacity, filter;
   }
 
-  /* ── Screen 1: image-only cards flowing top to bottom ───────────── */
+  /* ── Screen 1: endless image-only cards scrolling top → bottom ──── */
   .ob-vflow {
     position: relative;
     width: 100%;
-    height: 100%;
+    height: calc(100% - 20px);
+    margin: 10px 0;
+    box-sizing: border-box;
     overflow: hidden;
     --vcard-w: clamp(96px, 28vw, 112px);
     --vcard-h: clamp(82px, 24vw, 96px);
     --vgap: clamp(9px, 2.8vw, 13px);
+  }
+
+  /* Soft "fog" at the bottom the cards dissolve into */
+  .ob-vflow::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 34%;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(246, 237, 228, 0) 0%,
+      rgba(246, 237, 228, 0.5) 42%,
+      rgba(245, 234, 223, 0.9) 78%,
+      rgba(245, 234, 223, 0.9) 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      #000 38%,
+      #000 82%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      #000 38%,
+      #000 82%,
+      transparent 100%
+    );
   }
 
   .ob-vflow-glow {
@@ -756,22 +790,23 @@
   .ob-vflow-cols {
     position: absolute;
     inset: 0;
+    z-index: 1;
     display: flex;
     justify-content: center;
     gap: var(--vgap);
     -webkit-mask-image: linear-gradient(
       180deg,
       transparent 0%,
-      #000 15%,
-      #000 78%,
-      transparent 100%
+      #000 14%,
+      #000 62%,
+      transparent 88%
     );
     mask-image: linear-gradient(
       180deg,
       transparent 0%,
-      #000 15%,
-      #000 78%,
-      transparent 100%
+      #000 14%,
+      #000 62%,
+      transparent 88%
     );
   }
 
@@ -786,7 +821,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    animation: ob-vflow-down 30s linear infinite;
+    animation: ob-vflow-down 20s linear infinite;
     will-change: transform;
   }
   .ob-vflow-group {
@@ -796,15 +831,16 @@
     padding-bottom: var(--vgap);
   }
   .ob-vflow-col--1 .ob-vflow-track {
-    animation-duration: 30s;
+    animation-duration: 17s;
+    animation-delay: -3s;
   }
   .ob-vflow-col--2 .ob-vflow-track {
-    animation-duration: 25s;
-    animation-delay: -9s;
+    animation-duration: 13s;
+    animation-delay: -7s;
   }
   .ob-vflow-col--3 .ob-vflow-track {
-    animation-duration: 34s;
-    animation-delay: -17s;
+    animation-duration: 20s;
+    animation-delay: -11s;
   }
   .ob-vflow:hover .ob-vflow-track,
   .ob-vflow-col:active .ob-vflow-track {
@@ -848,6 +884,53 @@
     width: 100%;
     height: 100%;
     display: block;
+  }
+
+  /* ── Idle "jiggle" for artwork on screens 2–4 ───────────────────── */
+  @keyframes ob-jiggle-a {
+    0%,
+    100% {
+      transform: scale(1.05) translate3d(0, 0, 0) rotate(0deg);
+    }
+    25% {
+      transform: scale(1.05) translate3d(0, -1.4%, 0) rotate(-1.5deg);
+    }
+    50% {
+      transform: scale(1.05) translate3d(0, 0, 0) rotate(0deg);
+    }
+    75% {
+      transform: scale(1.05) translate3d(0, 1.2%, 0) rotate(1.3deg);
+    }
+  }
+  @keyframes ob-jiggle-b {
+    0%,
+    100% {
+      transform: scale(1.05) translate3d(0, 0, 0) rotate(0deg);
+    }
+    30% {
+      transform: scale(1.05) translate3d(0.8%, -1.2%, 0) rotate(1.3deg);
+    }
+    65% {
+      transform: scale(1.05) translate3d(-0.7%, 1%, 0) rotate(-1.2deg);
+    }
+  }
+  @keyframes ob-bob {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -2.5px, 0);
+    }
+  }
+  @keyframes ob-pop {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.06);
+    }
   }
 
   /* ── Screen 2: depth stack + villa card ─────────────────────────── */
@@ -938,6 +1021,9 @@
     width: 100%;
     height: 100%;
     display: block;
+    animation: ob-jiggle-a 5.4s ease-in-out infinite;
+    transform-origin: 50% 62%;
+    will-change: transform;
   }
 
   .ob-price-pill {
@@ -953,6 +1039,8 @@
     justify-content: space-between;
     gap: 8px;
     box-shadow: 0 12px 20px -12px rgba(28, 43, 74, 0.4);
+    animation: ob-bob 4.8s ease-in-out -1.2s infinite;
+    will-change: transform;
   }
 
   .ob-price-col {
@@ -1092,6 +1180,9 @@
     width: 100%;
     height: 100%;
     display: block;
+    animation: ob-jiggle-b 4.4s ease-in-out infinite;
+    transform-origin: 50% 55%;
+    will-change: transform;
   }
 
   .ob-food-meta {
@@ -1145,18 +1236,22 @@
     margin-left: 0;
     position: relative;
     z-index: 4;
+    animation: ob-bob 3.8s ease-in-out infinite;
   }
   .ob-friend-stack span:nth-child(2) {
     position: relative;
     z-index: 3;
+    animation: ob-bob 3.8s ease-in-out -0.45s infinite;
   }
   .ob-friend-stack span:nth-child(3) {
     position: relative;
     z-index: 2;
+    animation: ob-bob 3.8s ease-in-out -0.9s infinite;
   }
   .ob-friend-stack span:nth-child(4) {
     position: relative;
     z-index: 1;
+    animation: ob-bob 3.8s ease-in-out -1.35s infinite;
   }
 
   .ob-friends-title {
@@ -1223,6 +1318,8 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     white-space: nowrap;
+    animation: ob-pop 3.8s ease-in-out infinite;
+    will-change: transform;
   }
   .ob-split-bar {
     margin-top: 10px;
@@ -1289,6 +1386,9 @@
   }
   .ob-split-col--back strong {
     color: #14934a;
+    animation: ob-pop 4.2s ease-in-out -0.6s infinite;
+    transform-origin: 50% 70%;
+    will-change: transform;
   }
 
   /* ── Screen 4: chat feed + receipt card ─────────────────────────── */
@@ -1351,6 +1451,8 @@
     background: #ffffff;
     border-radius: 16px 16px 0 0;
     overflow: hidden;
+    animation: ob-bob 5.8s ease-in-out infinite;
+    will-change: transform;
   }
 
   .ob-receipt-art {
@@ -1363,6 +1465,9 @@
     width: 100%;
     height: 100%;
     display: block;
+    animation: ob-jiggle-a 6s ease-in-out infinite;
+    transform-origin: 50% 60%;
+    will-change: transform;
   }
 
   .ob-receipt-body {
@@ -2389,8 +2494,21 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ob-vflow-track,
+    .ob-villa-art svg,
+    .ob-food-art svg,
+    .ob-receipt-art svg,
+    .ob-receipt-card,
+    .ob-friend-stack span,
+    .ob-price-pill,
+    .ob-split-badge,
+    .ob-split-col--back strong,
     .ob-spark {
       animation: none;
+    }
+    .ob-villa-art svg,
+    .ob-food-art svg,
+    .ob-receipt-art svg {
+      transform: none;
     }
     .ob-spark {
       opacity: 0;

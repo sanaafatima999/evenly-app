@@ -1,4 +1,4 @@
-const CACHE_NAME = "evenly-static-v1";
+const CACHE_NAME = "evenly-static-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -28,10 +28,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Network-first for page navigations, with a graceful offline fallback.
+  // Network-first for page navigations, bypassing the HTTP cache so a new
+  // deployment is picked up immediately. Graceful offline fallback below.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));

@@ -6,11 +6,13 @@ Live: **https://evenly-app-tau.vercel.app**
 `/` splash → `/signin` or `/signup` → `/onboarding` (4 steps) → `/home`
 
 ## Onboarding (`/onboarding`)
-- **Step 1 — "Everything in one place."** Image-only category cards (no labels) in three columns flowing top → bottom, fading out at the top/bottom edges; the headline reveals after the cards start moving. Includes Visa, Flights, Hotels, Shopping, Bills, Buses, Trains, Taj Mahal, Food, Hospital, Cars, Movie Tickets, Stays, Forex, Cabs.
-- **Step 2 — "Affordable hotel rates the internet never sees."** Depth-stacked villa card with Others ₹16,500 vs Evenly ₹12,500.
-- **Step 3 — "Split dinner with friends, down to the last rupee."** Food plate card + friends card + bill-split card (₹1,200 → ₹300 each, +₹900 back to you).
-- **Step 4 — "Claim a welcome gift on your next stay."** Chat feed with receipt-style hotel card (Evenly exclusive rate ₹6,000, Total ₹6,000) and "Go to home" CTA.
-- Interactions: drag/swipe, keyboard arrows, dots, back button, Skip → `/home`, reduced-motion support.
+- **Step 1 — "Everything in one place."** Image-only category cards (no labels) in three columns endlessly scrolling top → bottom, fading in at the top and dissolving into a soft frosted fade at the bottom before the headline zone; the headline sits in its own area below and never overlaps the cards. Includes Visa, Flights, Hotels, Shopping, Bills, Buses, Trains, Taj Mahal, Food, Hospital, Cars, Movie Tickets, Stays, Forex, Cabs.
+- **Step 2 — "Affordable hotel rates the internet never sees."** Depth-stacked villa card with Others ₹16,500 vs Evenly ₹12,500; artwork and price pill gently jiggle.
+- **Step 3 — "Split dinner with friends, down to the last rupee."** Food plate card + friends card + bill-split card (₹1,200 → ₹300 each, +₹900 back to you); plate, avatars, badge and +₹900 amounts gently jiggle.
+- **Step 4 — "Claim a welcome gift on your next stay."** Chat feed with receipt-style hotel card (Evenly exclusive rate ₹6,000, Total ₹6,000) and "Go to home" CTA; hotel art and receipt gently bob/jiggle.
+- **Headlines on every step** sweep in from the right word-by-word, shifting from a light warm tone to deep navy each time you switch pages.
+- Interactions: drag/swipe, keyboard arrows, dots, back button, Skip → `/home`, reduced-motion support (stops flow, jiggle and headline motion).
+- PWA service worker cache bumped to `evenly-static-v2` and navigations bypass HTTP cache (`no-store`) so new deployments show up immediately.
 
 ## Illustrations (`src/components/onboarding/illustrations.tsx`)
 Chunky flat-vector cartoon art with bold `#1C2B4A` outlines. Added: `HotelArt`, `ShoppingArt`, `BillsArt`, `BusArt`, `TrainArt`, `TajMahalArt`, `CarArt`, `MovieArt`, `FoodPlateArt`, `HospitalArt`.
@@ -32,4 +34,4 @@ Manifest, icons, service worker, `InstallAppButton` with `beforeinstallprompt` a
 
 ## Checks
 - `npx next build` passes, TypeScript clean
-- Verified at 390×844, 360×640 and 1280×800: no card/headline overlap, no horizontal overflow, no console errors
+- Verified at 390×844, 360×640, 320×568 and 1280×800: cards keep scrolling continuously, no card/headline/header overlap, no horizontal overflow, no console errors; steps 2–4 jiggle animations active; headline slides in light → dark on every step change and on Back
