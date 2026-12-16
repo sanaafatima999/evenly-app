@@ -19,8 +19,6 @@ type Split = {
   delta: number;
 };
 
-const AIRPLANE_EMOJI = "✈️";
-
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const INITIAL_SPLITS: Split[] = [
@@ -75,7 +73,8 @@ const PEOPLE: { name: string; initials: string }[] = [
   { name: "Rohan", initials: "R" },
   { name: "Priya", initials: "P" },
   { name: "Vikram", initials: "V" },
-]
+];
+
 // Bills and recharge categories
 const BILLS_CATEGORIES = {
   recharge: {
@@ -496,11 +495,6 @@ export default function HomePage() {
 
         <motion.div
           className="home-airplane"
-          initial="start"
-          animate="fly"
-          exit="end"
-          whileHover={{}}
-          whileTap={{}}
           style={{
             position: "absolute",
             bottom: 0,
@@ -511,6 +505,7 @@ export default function HomePage() {
             fontSize: 24,
             zIndex: 0,
           }}
+          animate={{ bottom: "20px" }}
           transition={{ type: "spring", duration: 1 }}
         >
           ✈️
@@ -572,7 +567,44 @@ export default function HomePage() {
               )}
             </form>
           </header>
-
+          {/* Contact permission access */}
+          <div className="home-contact-permission" style={{textAlign: "center", margin: "16px 0", color: "#6f6359"}}>
+            <button
+              className="home-permission-btn"
+              style={{
+                appearance: 'none',
+                border: 'none',
+                background: 'rgba(255, 255, 255, 0.88)',
+                borderRadius: 16,
+                padding: '10px 24px',
+                fontFamily: 'inherit',
+                fontSize: 13,
+                fontWeight: 500,
+                color: '#0b1444',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px -4px rgba(11, 20, 68, 0.4)',
+                transition: 'background 0.18s ease',
+              }}
+              onClick={() => {
+                if (navigator.permissions) {
+                  navigator.permissions.query({name: 'contacts' as any}).then((result) => {
+                    if (result.state === 'granted') {
+                      showToast('Contacts access granted');
+                    } else if (result.state === 'denied') {
+                      showToast('Contacts access denied. Please enable in settings.');
+                    } else {
+                      showToast('Checking contacts permission...');
+                    }
+                  });
+                } else {
+                  showToast('Permission API not supported');
+                }
+              }}
+            >
+              Access Contacts
+            </button>
+          </div>
+          
           <main className="home-main">
             {normalizedQuery ? (
               <section
@@ -857,6 +889,7 @@ export default function HomePage() {
               <path d="M3 10.5 12 3l9 7.5" />
               <path d="M5 9.5V20h14V9.5" />
               <path d="M10 20v-6h4v6" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2-4-2"/></svg>
             </Icon>
             <span>Home</span>
           </button>
@@ -873,6 +906,7 @@ export default function HomePage() {
             <Icon>
               <path d="M12 2v20" />
               <path d="M16 6c0-1.7-1.8-3-4-3S8 4.3 8 6s1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15 8 12 14 9 8"/><circle cx="12" cy="12" r="10"/></svg>
             </Icon>
             <span>Split money</span>
           </button>
@@ -946,6 +980,7 @@ export default function HomePage() {
               <path d="M4 19V5" />
               <path d="M4 19h16" />
               <path d="m7 15 4-4 3 3 5-6" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17"/><rect x="3" y="3" width="7" height="7"/><path d="M12 3v8"/></svg>
             </Icon>
             <span>Transaction</span>
           </button>
