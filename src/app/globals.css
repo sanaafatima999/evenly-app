@@ -5654,3 +5654,9 @@
   .home-bill-icon-wrap, .home-bill--with-icon:hover .home-bill-icon-wrap, .home-bill--with-icon:focus-visible .home-bill-icon-wrap { transition:none; transform:none; }
   .util-anim-icon * { animation: none !important; }
 }
+
+
+@keyframes voiceBar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.5; }
+  50% { transform: scaleY(1); opacity: 1; }
+}

@@ -1025,7 +1025,7 @@ export default function VoiceExpenseFlow({
                         ? "Understanding…"
                         : listening
                           ? "Listening… tap to stop"
-                          : "Tap the mic and describe the expense"}
+                          : "Speak your expense"}
                     </p>
 
                     {(transcript || interim) && (
