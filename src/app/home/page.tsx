@@ -484,57 +484,25 @@ export default function HomePage() {
     setTxLoading(true);
     setTxError(null);
     try {
-      const response = await fetch("/api/transactions", {
-        cache: "no-store",
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? "Failed to load transactions");
-      const rows: Array<Record<string, unknown>> = payload.data ?? [];
-      // Apply filters
-      const filtered = rows.filter((tx) => {
-        const isDebit = tx.payer_id === "current-user"; // placeholder: will be resolved client-side
-        const direction = isDebit ? "sent" : "received";
-        const method = tx.method || "ledger";
-        const status = tx.status || "recorded";
-
-        // Month filter
-        if (txMonth) {
-          const created = tx.created_at ? new Date(String(tx.created_at)) : null;
-          if (!created) return false;
-          const monthKey = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`;
-          if (monthKey !== txMonth) return false;
-        }
-
-        // Category filter (sent/received)
-        if (txCategory && direction !== txCategory) return false;
-
-        // Instrument filter
-        if (txInstrument) {
-          const allowed = txInstrument === "upi" ? ["upi"] : txInstrument === "bank" ? ["bank"] : ["externalupi"];
-          if (!allowed.includes(method as string)) return false;
-        }
-
-        // Status filter
-        if (txStatus && status !== txStatus) return false;
-
-        // Payment type filter
-        if (txPaymentType) {
-          const allowed = txPaymentType === "ipo" ? ["ledger"] : ["upi", "bank"];
-          if (!allowed.includes(method as string)) return false;
-        }
-
-        return true;
-      });
-      setTxData(filtered);
+      // Frontend-only: derive simple transaction rows from local splits.
+      const rows: Array<Record<string, unknown>> = splits.map((sp) => ({
+        id: sp.id,
+        description: sp.title,
+        amount: sp.amount,
+        payer_id: "current-user",
+        method: "ledger",
+        status: "recorded",
+        created_at: new Date(sp.id).toISOString(),
+      }));
+      setTxData(rows);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load transactions";
       setTxError(message);
       setTxData([]);
-      showToast(message);
     } finally {
       setTxLoading(false);
     }
-  }, [txMonth, txCategory, txInstrument, txStatus, txPaymentType]);
+  }, [splits]);
 
   // Transaction history fetch ref (initialized on mount via effect)
   const didFetchRef = useRef(false);
