@@ -397,7 +397,7 @@ export function ForexArt({ className }: ArtProps) {
           fill={OUTLINE}
           fontFamily="Arial, Helvetica, sans-serif"
         >
-          ₹
+          ₹1
         </text>
         <circle cx="53" cy="57" r="5" fill="#8FE9AE" />
         <circle cx="141" cy="77" r="5" fill="#8FE9AE" />
@@ -911,7 +911,7 @@ export function BillsArt({ className }: ArtProps) {
         fill={OUTLINE}
         fontFamily="Arial, Helvetica, sans-serif"
       >
-        ₹
+        ₹1
       </text>
     </SvgFrame>
   );
