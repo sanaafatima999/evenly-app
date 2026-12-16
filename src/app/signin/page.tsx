@@ -30,20 +30,27 @@ export default function SignInPage() {
     try {
       setSubmitting(true);
       const users = getUsers();
-      const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password);
-      if (!user) {
-        setError("Invalid email or password.");
+      const existing = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      let user = existing;
+      if (existing && existing.password !== password) {
+        setError("Invalid password.");
         return;
       }
+      if (!existing) {
+        // Frontend-only fallback: create a local account on first sign-in.
+        user = { email: email.trim(), password, name: email.trim().split("@")[0] };
+        localStorage.setItem("evenly-users", JSON.stringify([user, ...users]));
+      }
 
+      const currentUser = user!;
       const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
-      const words = (user.name || localPart).split(/\s+/).filter(Boolean);
+      const words = (currentUser.name || localPart).split(/\s+/).filter(Boolean);
       const initials = words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-      localStorage.setItem("evenly-session", JSON.stringify({ email: user.email, name: user.name || "", phone: user.phone || "" }));
+      localStorage.setItem("evenly-session", JSON.stringify({ email: currentUser.email, name: currentUser.name || "", phone: currentUser.phone || "" }));
       localStorage.setItem("evenly-initials", initials || "AK");
-      localStorage.setItem("evenly-email", user.email);
+      localStorage.setItem("evenly-email", currentUser.email);
       localStorage.setItem("evenly-name", words[0] ?? "");
-      if (user.phone) localStorage.setItem("evenly-phone", user.phone);
+      if (currentUser.phone) localStorage.setItem("evenly-phone", currentUser.phone);
 
       router.push("/onboarding");
     } catch (err) {
