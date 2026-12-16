@@ -105,6 +105,14 @@ function initialsFromName(name: string): string {
 }
 
 export default function ProfilePage() {
+  // Protected profile guard
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("evenly-session");
+      const session = raw ? JSON.parse(raw) : null;
+      if (!session?.email) window.location.href = "/signin";
+    } catch { window.location.href = "/signin"; }
+  }, []);
   const router = useRouter();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
