@@ -166,6 +166,17 @@ function speechCtor(): (new () => Recognition) | null {
   return scoped.SpeechRecognition ?? scoped.webkitSpeechRecognition ?? null;
 }
 
+function speakText(text: string) {
+  try {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-IN";
+    u.rate = 1;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
 export default function VoiceExpenseFlow({
   open,
   onClose,
@@ -576,7 +587,9 @@ export default function VoiceExpenseFlow({
           else interimText += result[0].transcript;
         }
         finalRef.current = finalText;
-        setTranscript(finalText.trim());
+        const heard = finalText.trim();
+        setTranscript(heard);
+        if (heard) speakText(`I heard: ${heard}`);
         setInterim(interimText);
       };
 
@@ -900,6 +913,7 @@ export default function VoiceExpenseFlow({
   const close = useCallback(() => {
     recognitionRef.current?.abort();
     reset();
+    speakText("Expense saved.");
     onClose();
   }, [onClose, reset]);
 

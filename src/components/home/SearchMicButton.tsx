@@ -29,6 +29,16 @@ interface Recognition {
   onend: (() => void) | null;
 }
 
+function speakBack(text: string, langCode: string) {
+  try {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = langCode || "en-IN";
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
 function speechCtor(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null;
   const scoped = window as unknown as {
@@ -122,6 +132,8 @@ export default function SearchMicButton({
     };
 
     recognition.onend = () => {
+      const heard = finalRef.current.replace(/\s+/g, " ").trim();
+      if (heard) speakBack(`Searching for ${heard}`, recognition.lang);
       setListening(false);
       recognitionRef.current = null;
     };
