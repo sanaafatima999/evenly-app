@@ -48,11 +48,9 @@ export default function SignInPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ idToken, fullName: firebaseUser.displayName || words.join(" ") || undefined, phone: typeof window !== "undefined" ? (localStorage.getItem("evenly-phone") || undefined) : undefined }),
           });
-        } catch {
-          // non-blocking: auth succeeded; DB sync can be retried later
-        }
+        } catch {}
         setSuccess("You're signed in.");
-        router.push("/onboarding");
+        router.push("/home");
         return;
       }
 
@@ -84,7 +82,7 @@ export default function SignInPage() {
       }
 
       setSuccess("You're signed in.");
-      router.push("/onboarding");
+      router.push("/home");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
     } finally {
@@ -93,72 +91,73 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="auth-screen">
-      <div className="auth-ambient" aria-hidden="true">
-        <span className="auth-orb auth-orb--one" />
-        <span className="auth-orb auth-orb--two" />
-      </div>
+    <div className="app-screen">
+      <div className="app-container">
+        <div className="app-topbar">
+          <span className="w-10" aria-hidden="true" />
+          <span className="wordmark text-[22px]">evenly</span>
+          <span className="w-10" aria-hidden="true" />
+        </div>
 
-      <div className="auth-inner">
-        <header className="auth-header">
-          <span className="wordmark auth-brand">evenly</span>
-        </header>
+        <div className="pt-10">
+          <h1 className="app-heading">
+            Sign in<span className="text-[#C89F7A]">.</span>
+          </h1>
+          <p className="app-subtext">Welcome back. Pick up right where you left off.</p>
+        </div>
 
-        <main className="auth-body">
-          <h1 className="auth-title">Sign in</h1>
-          <p className="auth-subtitle">Welcome back. Pick up right where you left off.</p>
+        <form onSubmit={handleSubmit} noValidate className="mt-8">
+          <label className="field-label" htmlFor="signin-email">Email</label>
+          <div className="field-shell">
+            <input
+              id="signin-email"
+              className="field-input"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+          </div>
 
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <label className="auth-field">
-              <span className="auth-label">Email</span>
-              <input
-                className="auth-input"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </label>
-
-            <label className="auth-field">
-              <span className="auth-label">Password</span>
-              <div className="auth-password">
-                <input
-                  className="auth-input"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-toggle"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </label>
-
-            {error ? <p className="auth-note auth-note--error" role="alert">{error}</p> : null}
-            {success ? <p className="auth-note auth-note--success" role="status">{success}</p> : null}
-
-            <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting ? "Signing in…" : "Sign in"}
+          <label className="field-label mt-5" htmlFor="signin-password">Password</label>
+          <div className="field-shell">
+            <input
+              id="signin-password"
+              className="field-input"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="field-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? "Hide" : "Show"}
             </button>
-          </form>
+          </div>
 
-          <p className="auth-alt">
-            Don&apos;t have an account?{" "}
-            <Link className="auth-alt-link" href="/signup">Sign up</Link>
-          </p>
-        </main>
+          {error ? <p className="mt-4 text-[14px] text-red-600" role="alert">{error}</p> : null}
+          {success ? <p className="mt-4 text-[14px] text-green-700" role="status">{success}</p> : null}
+
+          <div className="mt-10">
+            <button type="submit" className="btn-primary" disabled={submitting}>
+              {submitting ? "Signing in..." : "Sign in"}
+            </button>
+          </div>
+        </form>
+
+        <p className="auth-footer-note">
+          Don&apos;t have an account?{" "}
+          <Link href="/signup" className="font-semibold text-[#0B1F5C] underline underline-offset-4">Sign up</Link>
+        </p>
       </div>
     </div>
   );
