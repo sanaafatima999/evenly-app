@@ -336,6 +336,11 @@ export default function HomePage() {
   const [payPhoneNote, setPayPhoneNote] = useState("");
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("evenly-session");
+      const session = raw ? JSON.parse(raw) : null;
+      if (!session?.email) { window.location.href = "/signin"; return; }
+    } catch { window.location.href = "/signin"; return; }
     setGreeting(getGreeting(new Date()));
     setNotifications(loadNotifications());
     try { const raw = localStorage.getItem(GROUPS_KEY); if (raw) setGroups(JSON.parse(raw)); } catch {}
