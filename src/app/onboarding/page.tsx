@@ -501,7 +501,7 @@ export default function OnboardingPage() {
   const isLast = index === STEP_COUNT - 1;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       <div className="ob-screen">
         <div className="ob-glow" aria-hidden="true" />
         <AmbientLayer />

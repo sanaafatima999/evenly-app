@@ -1690,7 +1690,7 @@
   }
    .home-airplane-emoji {
     display: block;
-    font-size: min(38vmin, 260px);
+    font-size: min(28vmin, 180px);
     line-height: 1;
   }
   @media (prefers-reduced-motion: reduce) {

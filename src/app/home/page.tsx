@@ -865,7 +865,7 @@ export default function HomePage() {
   const SheetArt = sheetCard?.Art;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       <div className="home-screen">
         <div className="home-ambient" aria-hidden="true">
           <span className="home-orb home-orb--one" />
