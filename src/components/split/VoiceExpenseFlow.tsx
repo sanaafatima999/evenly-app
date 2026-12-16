@@ -540,6 +540,53 @@ export default function VoiceExpenseFlow({
     [applyDraft, currentDraft, showToast],
   );
 
+  const applyLocalTranscript = useCallback((text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    const amountMatch = t.match(/(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+    if (amountMatch) setTotalInput(amountMatch[1].replace(/,/g, ""));
+    const lower = t.toLowerCase();
+    const cat = /dinner|lunch|food|breakfast|coffee|pizza|restaurant|biryani|snack/.test(lower) ? "food"
+      : /cab|uber|ola|taxi|train|bus|flight|auto|metro|ride/.test(lower) ? "transport"
+      : /hotel|stay|room|airbnb/.test(lower) ? "stay"
+      : /movie|ticket|show|concert/.test(lower) ? "entertainment"
+      : /grocery|vegetable|milk|fruit/.test(lower) ? "groceries"
+      : null;
+    if (cat) setCategory(cat);
+    const descMatch = t.match(/(?:for|on|at)\s+([a-zA-Z][a-zA-Z ]{1,40})/i);
+    if (descMatch) {
+      const d = descMatch[1].trim();
+      if (d) setDescription(d.charAt(0).toUpperCase() + d.slice(1));
+    } else if (!description) {
+      // leave as-is
+    }
+    const names = [...t.matchAll(/\b(?:with|for|between|and)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g)]
+      .map((m) => m[1].trim())
+      .filter((n) => !/^(Dinner|Lunch|Breakfast|Food|Cab|Taxi|Uber|Ola|Hotel|Stay|Movie|Ticket|Grocery|Groceries|Expense|Ride|Me|I|You|Split|Paid)$/i.test(n));
+    if (names.length > 0) {
+      setPeople((prev) => {
+        const creator: Person = prev.find((p) => p.isCreator) ?? {
+          key: profile?.id ?? "me",
+          userId: profile?.id ?? null,
+          name: profile?.full_name ?? "You",
+          isCreator: true,
+          spokenName: null,
+          amountMinor: null,
+          candidates: [],
+          resolved: true,
+        };
+        const existing = prev.filter((p) => !p.isCreator);
+        const merged = [...existing];
+        for (const n of Array.from(new Set(names))) {
+          if (!merged.some((p) => p.name.toLowerCase() === n.toLowerCase())) {
+            merged.push({ key: `voice-${n.toLowerCase().replace(/\s+/g, "-")}`, userId: null, name: n, isCreator: false, spokenName: n, amountMinor: null, candidates: [], resolved: false });
+          }
+        }
+        return [creator, ...merged];
+      });
+    }
+  }, [profile, description]);
+
   const startListening = useCallback(
     async (correcting: boolean) => {
       const Ctor = speechCtor();
@@ -588,9 +635,14 @@ export default function VoiceExpenseFlow({
         }
         finalRef.current = finalText;
         const heard = finalText.trim();
-        setTranscript(heard);
+        const live = `${finalText} ${interimText}`.trim();
+        setTranscript(heard || live);
         if (heard) speakText(`I heard: ${heard}`);
         setInterim(interimText);
+        if (live) {
+          applyLocalTranscript(live);
+          setStep((s) => (s === "listen" ? "preview" : s));
+        }
       };
 
       recognition.onerror = (event) => {
@@ -620,7 +672,7 @@ export default function VoiceExpenseFlow({
         setListening(false);
       }
     },
-    [lang, parseTranscript],
+    [lang, parseTranscript, applyLocalTranscript],
   );
 
   const stopListening = useCallback(() => {
