@@ -28,7 +28,29 @@ Interactions: drag/swipe, keyboard arrows, morphing pagination dots, Skip, circu
 - Add new expenses with description, amount, payer, and split members
 - Create groups for different contexts (travel, roommates, couples)
 - Record settlements and track who owes whom
-- Placeholder API routes for backend integration
+- Backed by Supabase auth + Postgres (see `supabase/schema.sql`)
+
+### 5. Scan & Split
+- Photograph or upload a bill; OCR reads the merchant, items, tax, service and tip
+- Everything stays editable before saving — nothing is invented
+- Add people from synced contacts or by name/mobile search; the payer is included
+- Equal, unequal or per-item splitting that always reconciles to the exact total
+- Creates a shared expense, updates balances, notifies participants, and opens an
+  expense detail page with contributions, statuses, reminders and history
+
+### 6. AI Voice Expense Entry
+- "Add Expense with Voice" in Split Money captures real speech via the browser
+  SpeechRecognition API (`en-IN` / `en-US`)
+- The transcript goes to the server, where an AI model returns a validated JSON
+  draft: amount, category, description, date, participants, split method
+- Spoken names are matched against contacts and the Evenly directory; ambiguous
+  names always require the user to choose (never auto-selected)
+- The draft is fully editable and can be corrected by voice ("change the total to
+  2,000", "remove Sara", "make my share 500")
+- Nothing is written to the database until the user confirms; balances,
+  notifications and the expense detail page then follow the normal flow
+- If the mic is denied or the AI is not configured, manual entry still works
+
 
 ## Project Structure
 
@@ -79,10 +101,36 @@ Open http://localhost:3000 in your browser. The service worker only registers in
 
 ## API Endpoints
 
-- `GET /api/expenses` — list all expenses
-- `POST /api/expenses` — create a new expense
-- `GET /api/settlements` — list all settlements
-- `POST /api/settlements` — create a new settlement
-- `GET /api/groups` — list all groups
-- `POST /api/groups` — create a new group
-- `GET /api/users` — user management
+- `GET/POST /api/expenses` — list / create expenses
+- `GET/POST /api/settlements` — list / create settlements
+- `GET/POST /api/groups` — list / create groups
+- `GET/POST /api/users` — read / update the signed-in profile
+- `GET /api/users/search` — find registered users by name or phone
+- `GET/POST /api/contacts` — sync contacts (hashed phones) / list matches
+- `POST /api/contacts/match` — rank match candidates for spoken names
+- `POST /api/ai/expense/parse` — turn a speech transcript into a validated draft
+- `POST /api/bills/scan` — upload a bill image and extract fields
+- `GET/POST /api/bills` — list bills / create a reviewed split
+- `GET/DELETE /api/bills/[id]` — detail or cancel a bill
+- `POST /api/bills/[id]/remind` — notify unsettled participants
+- `GET /api/balances` — outstanding peer balances
+- `POST /api/payments/upi/intent` — create a UPI intent (provider-gated)
+- `POST /api/payments/upi/webhook` — verified settlement callback
+- `GET /api/health` — configuration/health check
+
+## Configuration
+
+Copy `.env.example` to `.env.local`. Required for the app to run: Supabase URL,
+anon key and service-role key. Optional integrations are clearly marked:
+
+- **OCR** (`OCR_PROVIDER`, `OCR_API_KEY`) — camera/gallery bill reading. Without
+  it, bill fields are entered manually.
+- **AI** (`AI_EXTRACTION_API_KEY`, `AI_BASE_URL`, `AI_EXTRACTION_MODEL`,
+  `AI_VOICE_MODEL`) — bill structuring and voice understanding. Without it,
+  voice entry reports "not configured" and manual entry remains available.
+- **Payments** (`UPI_*`) — real money movement requires a PSP/UPI provider and
+  webhook secret. Until then the app is ledger-only and never marks a payment as
+  settled on its own.
+- **SMS** (`SMS_PROVIDER`, `SMS_API_KEY`) — OTP delivery; in development the OTP
+  is logged server-side.
+

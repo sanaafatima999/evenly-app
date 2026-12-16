@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { getBrowserClient } from "~/lib/supabase/client";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -34,12 +35,45 @@ export default function SignUpPage() {
 
     try {
       setSubmitting(true);
-      // TODO: connect to backend signup endpoint
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setSuccess("Account created successfully.");
-      router.push("/onboarding");
-    } catch {
-      setError("Something went wrong. Please try again.");
+      const supabase = getBrowserClient();
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { full_name: name.trim() } },
+      });
+
+      if (authError) {
+        setError(authError.message);
+        setSubmitting(false);
+        return;
+      }
+
+      if (data.session) {
+        if (typeof window !== "undefined") {
+          const initials = name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() ?? "")
+            .join("");
+          localStorage.setItem("evenly-name", name.trim());
+          localStorage.setItem("evenly-email", email.trim());
+          localStorage.setItem("evenly-initials", initials || "AK");
+        }
+        setSuccess("Account created successfully.");
+        router.push("/onboarding");
+      } else {
+        setSuccess(
+          "Account created. Check your email to confirm, then sign in.",
+        );
+        setSubmitting(false);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
       setSubmitting(false);
     }
   }

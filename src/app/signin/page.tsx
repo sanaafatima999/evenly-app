@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { getBrowserClient } from "~/lib/supabase/client";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -25,31 +26,41 @@ export default function SignInPage() {
 
     try {
       setSubmitting(true);
-      // TODO: connect to backend auth endpoint (e.g. POST /api/users/login)
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const supabase = getBrowserClient();
+      const { data, error: authError } = await supabase.auth.signInWithPassword(
+        { email: email.trim(), password },
+      );
 
-      // Derive initials from the email (e.g. john.doe@example.com → "JD")
+      if (authError) {
+        setError(authError.message);
+        setSubmitting(false);
+        return;
+      }
+
+      // Prefer the stored profile name; fall back to the email local part.
+      const metaName =
+        (data.user?.user_metadata?.full_name as string | undefined) ?? "";
       const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
-      const initials = localPart
-        .split(" ")
-        .filter(Boolean)
+      const words = (metaName || localPart).split(/\s+/).filter(Boolean);
+      const initials = words
         .slice(0, 2)
-        .map((w) => w[0].toUpperCase())
+        .map((w) => w[0]?.toUpperCase() ?? "")
         .join("");
 
       if (typeof window !== "undefined") {
         localStorage.setItem("evenly-initials", initials || "AK");
         localStorage.setItem("evenly-email", email.trim());
-        // Store the first word of the email local part as the display name
-        const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
-        const words = localPart.split(" ").filter(Boolean);
         localStorage.setItem("evenly-name", words[0] ?? "");
       }
 
       setSuccess("You're signed in.");
       router.push("/onboarding");
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
       setSubmitting(false);
     }
   }

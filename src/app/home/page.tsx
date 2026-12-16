@@ -2,12 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import InstallAppButton from "~/components/pwa/InstallAppButton";
+import SearchMicButton from "~/components/home/SearchMicButton";
+import ScanSplitFlow from "~/components/split/ScanSplitFlow";
+import VoiceExpenseFlow from "~/components/split/VoiceExpenseFlow";
 import {
   CARD_BY_KEY,
   SHOWCASE_CARDS,
   type CategoryCard,
 } from "~/components/onboarding/cards";
+import { parseVcard } from "~/lib/device-contacts";
+import {
+  usePayContacts,
+  type PayContact,
+} from "~/lib/use-pay-contacts";
 
 type Split = {
   id: number;
@@ -67,13 +74,6 @@ const DEFAULT_TITLES: Record<string, string> = {
   forex: "Forex exchange",
   cabs: "Cab ride",
 };
-
-const PEOPLE: { name: string; initials: string }[] = [
-  { name: "Ayesha", initials: "A" },
-  { name: "Rohan", initials: "R" },
-  { name: "Priya", initials: "P" },
-  { name: "Vikram", initials: "V" },
-];
 
 // Bills and recharge categories
 const BILLS_CATEGORIES = {
@@ -225,7 +225,7 @@ function ScanIcon() {
 // Derive the display name and initials from stored values or the login email
 function deriveProfile() {
   if (typeof window === "undefined") {
-    return { displayName: "Ayesha", initials: "AK" };
+    return { displayName: "You", initials: "Y" };
   }
   const storedName = localStorage.getItem("evenly-name");
   const email = localStorage.getItem("evenly-email");
@@ -235,15 +235,15 @@ function deriveProfile() {
   if (email) {
     const localPart = email.split("@")[0].replace(/[._-]/g, " ");
     const words = localPart.split(" ").filter(Boolean);
-    return { displayName: words[0] ?? "Ayesha", initials: deriveInitialsFromEmail(email) };
+    return { displayName: words[0] ?? "You", initials: deriveInitialsFromEmail(email) };
   }
-  return { displayName: "Ayesha", initials: "AK" };
+  return { displayName: "You", initials: "Y" };
 }
 
 function deriveInitialsFromEmail(email: string | null): string {
-  if (!email) return "AK";
+  if (!email) return "Y";
   const localPart = email.split("@")[0].replace(/[._-]/g, " ");
-  return localPart.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "AK";
+  return localPart.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "Y";
 }
 
 export default function HomePage() {
@@ -262,9 +262,42 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction">("home");
   const [query, setQuery] = useState("");
   const [sendMoneyOpen, setSendMoneyOpen] = useState(false);
-  const [sendMoneyPerson, setSendMoneyPerson] = useState<{ name: string } | null>(null);
+  const [sendMoneyPerson, setSendMoneyPerson] = useState<PayContact | null>(null);
   const [sendMoneyAmount, setSendMoneyAmount] = useState(0);
+  const [sendMoneyNotice, setSendMoneyNotice] = useState<string | null>(null);
   const [payeeService, setPayeeService] = useState<string | null>(null);
+  const [splitFlowOpen, setSplitFlowOpen] = useState(false);
+  const [voiceFlowOpen, setVoiceFlowOpen] = useState(false);
+  const [greetingName, setGreetingName] = useState("");
+
+  // Transaction history filter state
+  const [txMonth, setTxMonth] = useState<string | null>(null); // "YYYY-MM"
+  const [txCategory, setTxCategory] = useState<string | null>(null); // "sent","received","recharge","merchant"
+  const [txInstrument, setTxInstrument] = useState<string | null>(null); // "upi","bank","externalupi"
+  const [txStatus, setTxStatus] = useState<string | null>(null); // "successful","failed"
+  const [txPaymentType, setTxPaymentType] = useState<string | null>(null); // "ipo","externalautopay"
+
+  const {
+    contacts,
+    status: contactsStatus,
+    syncing: contactsSyncing,
+    message: contactsMessage,
+    error: contactsError,
+    canUsePicker: canUseContactPicker,
+    syncDevice: syncDeviceContacts,
+    importContacts,
+  } = usePayContacts();
+  const contactFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Read the greeting name on the client (after mount) so the prerendered
+  // shell stays stable and never invents a name when none is stored.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const { displayName } = deriveProfile();
+      setGreetingName(displayName === "You" ? "" : displayName);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -283,6 +316,76 @@ export default function HomePage() {
     },
     [],
   );
+
+  // Transaction history state
+  const [txLoading, setTxLoading] = useState(false);
+  const [txError, setTxError] = useState<string | null>(null);
+  const [txData, setTxData] = useState<Array<Record<string, unknown>>>([]);
+
+  const fetchTransactions = useCallback(async () => {
+    setTxLoading(true);
+    setTxError(null);
+    try {
+      const response = await fetch("/api/transactions", {
+        cache: "no-store",
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message ?? "Failed to load transactions");
+      const rows: Array<Record<string, unknown>> = payload.data ?? [];
+      // Apply filters
+      const filtered = rows.filter((tx) => {
+        const isDebit = tx.payer_id === "current-user"; // placeholder: will be resolved client-side
+        const direction = isDebit ? "sent" : "received";
+        const method = tx.method || "ledger";
+        const status = tx.status || "recorded";
+
+        // Month filter
+        if (txMonth) {
+          const created = tx.created_at ? new Date(String(tx.created_at)) : null;
+          if (!created) return false;
+          const monthKey = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`;
+          if (monthKey !== txMonth) return false;
+        }
+
+        // Category filter (sent/received)
+        if (txCategory && direction !== txCategory) return false;
+
+        // Instrument filter
+        if (txInstrument) {
+          const allowed = txInstrument === "upi" ? ["upi"] : txInstrument === "bank" ? ["bank"] : ["externalupi"];
+          if (!allowed.includes(method as string)) return false;
+        }
+
+        // Status filter
+        if (txStatus && status !== txStatus) return false;
+
+        // Payment type filter
+        if (txPaymentType) {
+          const allowed = txPaymentType === "ipo" ? ["ledger"] : ["upi", "bank"];
+          if (!allowed.includes(method as string)) return false;
+        }
+
+        return true;
+      });
+      setTxData(filtered);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to load transactions";
+      setTxError(message);
+      setTxData([]);
+      showToast(message);
+    } finally {
+      setTxLoading(false);
+    }
+  }, [txMonth, txCategory, txInstrument, txStatus, txPaymentType]);
+
+  // Transaction history fetch ref (initialized on mount via effect)
+  const didFetchRef = useRef(false);
+  useEffect(() => {
+    if (didFetchRef.current === false) {
+      didFetchRef.current = true;
+      void fetchTransactions();
+    }
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -304,6 +407,7 @@ export default function HomePage() {
     setSendMoneyOpen(false);
     setSendMoneyPerson(null);
     setSendMoneyAmount(0);
+    setSendMoneyNotice(null);
   }, []);
 
   const openPayeePicker = useCallback((service: string) => {
@@ -311,6 +415,32 @@ export default function HomePage() {
   }, []);
 
   const closePayeePicker = useCallback(() => setPayeeService(null), []);
+
+  const handleSyncContacts = useCallback(async () => {
+    if (canUseContactPicker) {
+      await syncDeviceContacts();
+      return;
+    }
+    contactFileRef.current?.click();
+  }, [canUseContactPicker, syncDeviceContacts]);
+
+  const handleContactFile = useCallback(
+    async (file: File | null) => {
+      if (!file) return;
+      try {
+        const parsed = parseVcard(await file.text());
+        if (parsed.length === 0) {
+          showToast("No phone numbers found in that file.");
+          return;
+        }
+        const saved = await importContacts(parsed);
+        if (saved) showToast("Contacts imported.");
+      } catch {
+        showToast("That file could not be read. Export contacts as .vcf and retry.");
+      }
+    },
+    [importContacts, showToast],
+  );
 
   const openScanner = useCallback(async () => {
     setFabOpen(false);
@@ -422,6 +552,35 @@ export default function HomePage() {
     [sheetCard, splitAmount, splitTitle, showToast],
   );
 
+  const handleScanSplitCreated = useCallback(
+    (summary: {
+      id: string;
+      title: string;
+      amount: number;
+      participantCount: number;
+      yourShareMinor: number;
+    }) => {
+      const friends = Math.max(0, summary.participantCount - 1);
+      setSplits((previous) => [
+        {
+          id: Date.now(),
+          title: summary.title,
+          categoryKey: "bills",
+          amount: summary.amount,
+          meta: `You paid · split with ${friends} ${
+            friends === 1 ? "friend" : "friends"
+          }`,
+          delta: Math.max(
+            0,
+            Math.round(summary.amount - summary.yourShareMinor / 100),
+          ),
+        },
+        ...previous,
+      ]);
+    },
+    [],
+  );
+
   const parsedAmount = Number(splitAmount);
   const previewDelta =
     Number.isFinite(parsedAmount) && parsedAmount > 0
@@ -495,36 +654,42 @@ export default function HomePage() {
 
         <motion.div
           className="home-airplane"
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: 40,
-            height: 24,
-            fontSize: 24,
-            zIndex: 0,
-          }}
-          animate={{ bottom: "20px" }}
-          transition={{ type: "spring", duration: 1 }}
+          aria-hidden="true"
+          initial={{ y: "12vh", x: "-50%", rotate: -35 }}
+          animate={{ y: "-115vh", x: "-50%", rotate: -35 }}
+          transition={{ duration: 3.5, ease: "easeInOut" }}
         >
-          ✈️
+          <span className="home-airplane-emoji">✈️</span>
         </motion.div>
 
         <div className="home-inner">
           <header className="home-header">
-            <div className="home-hero">
-              <span className="home-eyebrow">
-                <span className="home-eyebrow-dot" aria-hidden="true" />
-                Goa long weekend · 12–15 Dec
-              </span>
-              <h1 className="home-greeting">
-                Good evening, <span>{displayName}.</span>
-              </h1>
-              <p className="home-sub">
-                Dinner, trips, bills — all settled up with friends.
-              </p>
-            </div>
+            {activeTab === "home" && (
+              <div className="home-hero">
+                <button
+                  type="button"
+                  className="home-eyebrow home-eyebrow--trip"
+                  onClick={() => {
+                    setActiveTab("split");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  aria-label="Goa long weekend, 12 to 15 December — open Split money"
+                >
+                  <span className="home-eyebrow-dot" aria-hidden="true" />
+                  Goa long weekend · 12–15 Dec
+                </button>
+                <h1 className="home-greeting">
+                  Good evening
+                  {greetingName ? (
+                    <>
+                      , <span>{greetingName}.</span>
+                    </>
+                  ) : (
+                    "."
+                  )}
+                </h1>
+              </div>
+            )}
             <form
               className="home-search"
               role="search"
@@ -565,46 +730,195 @@ export default function HomePage() {
                   <CloseIcon />
                 </button>
               )}
+              <SearchMicButton
+                onTranscript={(text) => {
+                  setQuery(text);
+                  setActiveTab("home");
+                }}
+                onError={showToast}
+              />
             </form>
           </header>
-          {/* Contact permission access */}
-          <div className="home-contact-permission" style={{textAlign: "center", margin: "16px 0", color: "#6f6359"}}>
-            <button
-              className="home-permission-btn"
-              style={{
-                appearance: 'none',
-                border: 'none',
-                background: 'rgba(255, 255, 255, 0.88)',
-                borderRadius: 16,
-                padding: '10px 24px',
-                fontFamily: 'inherit',
-                fontSize: 13,
-                fontWeight: 500,
-                color: '#0b1444',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px -4px rgba(11, 20, 68, 0.4)',
-                transition: 'background 0.18s ease',
-              }}
-              onClick={() => {
-                if (navigator.permissions) {
-                  navigator.permissions.query({name: 'contacts' as any}).then((result) => {
-                    if (result.state === 'granted') {
-                      showToast('Contacts access granted');
-                    } else if (result.state === 'denied') {
-                      showToast('Contacts access denied. Please enable in settings.');
-                    } else {
-                      showToast('Checking contacts permission...');
-                    }
-                  });
-                } else {
-                  showToast('Permission API not supported');
-                }
-              }}
-            >
-              Access Contacts
-            </button>
-          </div>
-          
+
+          {/* Transaction history filter bar */}
+          <section className="home-section home-section--filters" style={{ display: activeTab === "home" ? "block" : "none" }}>
+            <div className="home-filter-bar">
+              <button
+                type="button"
+                className="home-filter-back"
+                onClick={() => setActiveTab("home")}
+                aria-label="Go back to home"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+                <span>Go back</span>
+              </button>
+
+              <div className="home-filter-controls">
+                <div className="home-filter-row">
+                  <label className="home-filter-label">Month</label>
+                  <select
+                    className="home-filter-select"
+                    value={txMonth ?? ""}
+                    onChange={(e) => setTxMonth(e.target.value || null)}
+                  >
+                    <option value="">All months</option>
+                    <option value="2024-12">Dec 2024</option>
+                    <option value="2024-11">Nov 2024</option>
+                    <option value="2024-10">Oct 2024</option>
+                    <option value="2024-09">Sep 2024</option>
+                  </select>
+                </div>
+
+                <div className="home-filter-row">
+                  <label className="home-filter-label">Category</label>
+                  <div className="home-filter-chips">
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txCategory === "sent" ? "is-active" : ""}`}
+                      onClick={() => setTxCategory("sent")}
+                      aria-label="Money sent"
+                    >
+                      Money sent
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txCategory === "received" ? "is-active" : ""}`}
+                      onClick={() => setTxCategory("received")}
+                      aria-label="Money received"
+                    >
+                      Money received
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txCategory === "recharge" ? "is-active" : ""}`}
+                      onClick={() => setTxCategory("recharge")}
+                      aria-label="Recharge & bill payments"
+                    >
+                      Recharge & bill
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txCategory === "merchant" ? "is-active" : ""}`}
+                      onClick={() => setTxCategory("merchant")}
+                      aria-label="Merchant payment"
+                    >
+                      Merchant
+                    </button>
+                  </div>
+                </div>
+
+                <div className="home-filter-row">
+                  <label className="home-filter-label">Instrument</label>
+                  <div className="home-filter-chips">
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txInstrument === "upi" ? "is-active" : ""}`}
+                      onClick={() => setTxInstrument("upi")}
+                      aria-label="UPI"
+                    >
+                      UPI
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txInstrument === "bank" ? "is-active" : ""}`}
+                      onClick={() => setTxInstrument("bank")}
+                      aria-label="Bank account"
+                    >
+                      Bank account
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txInstrument === "externalupi" ? "is-active" : ""}`}
+                      onClick={() => setTxInstrument("externalupi")}
+                      aria-label="External UPI ID"
+                    >
+                      External UPI
+                    </button>
+                  </div>
+                </div>
+
+                <div className="home-filter-row">
+                  <label className="home-filter-label">Status</label>
+                  <div className="home-filter-chips">
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txStatus === "successful" ? "is-active" : ""}`}
+                      onClick={() => setTxStatus("successful")}
+                      aria-label="Successful"
+                    >
+                      Successful
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txStatus === "failed" ? "is-active" : ""}`}
+                      onClick={() => setTxStatus("failed")}
+                      aria-label="Failed"
+                    >
+                      Failed
+                    </button>
+                  </div>
+                </div>
+
+                <div className="home-filter-row">
+                  <label className="home-filter-label">Payment type</label>
+                  <div className="home-filter-chips">
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txPaymentType === "ipo" ? "is-active" : ""}`}
+                      onClick={() => setTxPaymentType("ipo")}
+                      aria-label="IPO"
+                    >
+                      IPO
+                    </button>
+                    <button
+                      type="button"
+                      className={`home-filter-chip ${txPaymentType === "externalautopay" ? "is-active" : ""}`}
+                      onClick={() => setTxPaymentType("externalautopay")}
+                      aria-label="External autopay"
+                    >
+                      External autopay
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="home-filter-actions">
+                <button
+                  type="button"
+                  className="home-filter-clear"
+                  onClick={() => {
+                    setTxMonth(null);
+                    setTxCategory(null);
+                    setTxInstrument(null);
+                    setTxStatus(null);
+                    setTxPaymentType(null);
+                  }}
+                >
+                  Clear all
+                </button>
+                <button
+                  type="button"
+                  className="home-filter-apply"
+                  onClick={() => void fetchTransactions()}
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </section>
+
           <main className="home-main">
             {normalizedQuery ? (
               <section
@@ -710,28 +1024,81 @@ export default function HomePage() {
                     <h2 id="home-people-title" className="home-section-title">
                       People you can pay
                     </h2>
-                    <span className="home-section-hint">
-                      {PEOPLE.length} contacts
+                    {contacts.length > 0 && (
+                      <span className="home-section-hint">
+                        {contacts.length} contact{contacts.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </div>
+
+                  {contacts.length > 0 ? (
+                    <div className="home-people">
+                      {contacts.map((person) => (
+                        <button
+                          key={person.key}
+                          type="button"
+                          className="home-person"
+                          onClick={() => {
+                            setSendMoneyPerson(person);
+                            setSendMoneyOpen(true);
+                          }}
+                        >
+                          <span className="home-person-avatar" aria-hidden="true">
+                            {person.initials}
+                          </span>
+                          <span className="home-person-name">{person.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="home-people-empty">
+                      {contactsStatus === "loading"
+                        ? "Loading your contacts…"
+                        : "No one here yet. Import your phone contacts and the people already on Evenly will appear here."}
+                    </p>
+                  )}
+
+                  <div className="home-people-actions">
+                    <button
+                      type="button"
+                      className="home-people-sync"
+                      onClick={() => void handleSyncContacts()}
+                      disabled={contactsSyncing}
+                    >
+                      {contactsSyncing
+                        ? "Importing…"
+                        : canUseContactPicker
+                          ? "Sync phone contacts"
+                          : "Import contacts (.vcf)"}
+                    </button>
+                    <span className="home-people-note">
+                      Only a one-way hash of each number is stored — never the
+                      number itself.
                     </span>
                   </div>
-                  <div className="home-people">
-                    {PEOPLE.map((person) => (
-                      <button
-                        key={person.name}
-                        type="button"
-                        className="home-person"
-                        onClick={() => {
-                          setSendMoneyPerson(person);
-                          setSendMoneyOpen(true);
-                        }}
-                      >
-                        <span className="home-person-avatar" aria-hidden="true">
-                          {person.initials}
-                        </span>
-                        <span className="home-person-name">{person.name}</span>
-                      </button>
-                    ))}
-                  </div>
+
+                  <input
+                    ref={contactFileRef}
+                    type="file"
+                    accept=".vcf,text/vcard,text/x-vcard"
+                    className="home-people-file"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      event.target.value = "";
+                      void handleContactFile(file);
+                    }}
+                  />
+
+                  {contactsMessage && (
+                    <p className="home-people-feedback" role="status">
+                      {contactsMessage}
+                    </p>
+                  )}
+                  {contactsError && (
+                    <p className="home-people-feedback is-error" role="alert">
+                      {contactsError}
+                    </p>
+                  )}
                 </section>
 
                 {/* Bills & recharge categories */}
@@ -772,13 +1139,62 @@ export default function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_OUT }}
               >
-                <section className="home-balance-card" aria-label="You’re owed in total">
-                  <p className="home-balance-label">You’re owed in total</p>
+                <section className="home-balance-card" aria-label="You're owed in total">
+                  <p className="home-balance-label">You&rsquo;d owed in total</p>
                   <p className="home-balance-amount">{inr(totalOwed)}</p>
                   <p className="home-balance-note">
                     From {totalOwedCount} of {splits.length} splits this trip
                   </p>
                 </section>
+
+                <button
+                  type="button"
+                  className="home-scan-cta"
+                  onClick={() => setSplitFlowOpen(true)}
+                >
+                  <span className="home-scan-cta-art" aria-hidden="true">
+                    <ScanIcon />
+                  </span>
+                  <span className="home-scan-cta-copy">
+                    <strong>Scan &amp; Split</strong>
+                    <small>
+                      Photograph a bill — we read the items, tax and tip.
+                    </small>
+                  </span>
+                  <span className="home-scan-cta-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="home-voice-cta"
+                  onClick={() => setVoiceFlowOpen(true)}
+                >
+                  <span className="home-voice-cta-art" aria-hidden="true">
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="9" y="2" width="6" height="12" rx="3" />
+                      <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
+                      <path d="M12 18v3M9 21h6" />
+                    </svg>
+                  </span>
+                  <span className="home-voice-cta-copy">
+                    <strong>Add Expense with Voice</strong>
+                    <small>
+                      Say &ldquo;1,800 on lunch, split with Ayesha and Sara.&rdquo;
+                    </small>
+                  </span>
+                  <span className="home-voice-cta-badge">AI</span>
+                </button>
 
                 <section
                   className="home-section home-section--cards"
@@ -851,24 +1267,114 @@ export default function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_OUT }}
               >
-                <section
-                  className="home-section"
-                  aria-labelledby="home-tx-title"
-                >
+                <section className="home-section home-section--tx-history">
                   <div className="home-section-head">
                     <h2 id="home-tx-title" className="home-section-title">
-                      Transactions
+                      Transaction history
                     </h2>
-                    <span className="home-section-hint">
-                      {splits.length} this trip
-                    </span>
                   </div>
 
-                  <div className="home-list">
-                    <AnimatePresence initial={false}>
-                      {splits.map(renderSplitRow)}
-                    </AnimatePresence>
+                  {/* Month summary: left = month/year, right = total spent */}
+                  <div className="home-tx-summary">
+                    <span className="home-tx-group-month">
+                      {txMonth ?? "All time"}
+                    </span>
+                        <span className="home-tx-group-total">
+                          Total spent: {inr(
+                            txData.reduce(
+                              (sum, tx) => sum + ((tx.amount_minor ?? 0) as number),
+                              0,
+                            )
+                          )}
+                        </span>
+                    <p className="home-tx-group-note">
+                      {txData.length} transactions
+                    </p>
                   </div>
+
+                  {/* Transaction list or empty state */}
+                  {txLoading ? (
+                    <p className="home-tx-empty">Loading transactions…</p>
+                  ) : txError ? (
+                    <p className="home-tx-empty">
+                      {txError}. Try adjusting filters.
+                    </p>
+                  ) : txData.length === 0 ? (
+                    <p className="home-tx-empty">
+                      No transactions match your filters. Clear all to see all.
+                    </p>
+                  ) : (
+                    <div className="home-tx-list">
+                      {txData.map((tx, idx) => {
+                        const isDebit = tx.payer_id === "current-user";
+                        const direction = isDebit ? "sent" : "received";
+                        const amount = (tx.amount_minor ?? 0) as number;
+                        const method = tx.method || "ledger";
+                        const status = tx.status || "recorded";
+                        const created = tx.created_at ? new Date(String(tx.created_at)) : null;
+                        const monthKey = created
+                          ? `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`
+                          : null;
+
+                        // Determine category label
+                        let catLabel = "Transaction";
+                        if (txCategory === "sent") catLabel = direction === "sent" ? "Money sent" : "Money received";
+                        if (txCategory === "recharge") catLabel = "Recharge & bill";
+                        if (txCategory === "merchant") catLabel = "Merchant payment";
+
+                        // Determine instrument label
+                        let instLabel = "UPI";
+                        if (method === "bank") instLabel = "Bank account";
+                        if (method === "externalupi") instLabel = "External UPI";
+
+                        // Determine status label
+                        let statusLabel = "Recorded";
+                        if (status === "authorized") statusLabel = "Authorized";
+                        if (status === "captured") statusLabel = "Captured";
+                        if (status === "failed") statusLabel = "Failed";
+                        if (status === "refunded") statusLabel = "Refunded";
+
+                        // Determine payment type label
+                        let payLabel = "Ledger";
+                        if (txPaymentType === "ipo") payLabel = "IPO";
+                        if (txPaymentType === "externalautopay") payLabel = "External autopay";
+
+                        return (
+                          <div
+                            key={idx}
+                            className="home-tx-row"
+                            onClick={() => void showToast(`View: ${tx.reference || idx}`)}
+                            role="button"
+                            tabIndex={0}
+                          >
+                            <span className="home-tx-info">
+                              <div className="home-tx-title">
+                                {(tx.description ?? "Transaction") as string}
+                              </div>
+                              <div className="home-tx-meta">
+                                {catLabel} • {instLabel} • {statusLabel} • {payLabel}
+                              </div>
+                            </span>
+                            <span className="home-tx-amount">
+                              {inr(Math.abs(amount))}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      {txData.length === 0 && (
+                        <p className="home-tx-empty">
+                          No transactions match your filters. Clear all to see all.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* "All transactions" callout */}
+                  {txData.length > 0 && (
+                    <p className="home-tx-empty" style={{ marginTop: "12px", textAlign: "center" }}>
+                      <strong>All transactions</strong>{" "}({txData.length} showing {txMonth ? `in ${txMonth}` : "all time"})
+                    </p>
+                  )}
                 </section>
               </motion.div>
             )}
@@ -889,7 +1395,6 @@ export default function HomePage() {
               <path d="M3 10.5 12 3l9 7.5" />
               <path d="M5 9.5V20h14V9.5" />
               <path d="M10 20v-6h4v6" />
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2-4-2"/></svg>
             </Icon>
             <span>Home</span>
           </button>
@@ -906,7 +1411,6 @@ export default function HomePage() {
             <Icon>
               <path d="M12 2v20" />
               <path d="M16 6c0-1.7-1.8-3-4-3S8 4.3 8 6s1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" />
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15 8 12 14 9 8"/><circle cx="12" cy="12" r="10"/></svg>
             </Icon>
             <span>Split money</span>
           </button>
@@ -941,14 +1445,38 @@ export default function HomePage() {
                     type="button"
                     className="home-fab-menu-item"
                     role="menuitem"
-                    onClick={openScanner}
+                    onClick={() => {
+                      setFabOpen(false);
+                      setSplitFlowOpen(true);
+                    }}
                   >
                     <span className="home-fab-menu-icon" aria-hidden="true">
                       <ScanIcon />
                     </span>
                     <span>
-                      <strong>Scan bill</strong>
-                      <small>Use camera to scan</small>
+                      <strong>Scan &amp; Split</strong>
+                      <small>Scan or upload a bill</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="home-fab-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setFabOpen(false);
+                      setVoiceFlowOpen(true);
+                    }}
+                  >
+                    <span className="home-fab-menu-icon" aria-hidden="true">
+                      <Icon>
+                        <rect x="9" y="2" width="6" height="12" rx="3" />
+                        <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
+                        <path d="M12 18v3M9 21h6" />
+                      </Icon>
+                    </span>
+                    <span>
+                      <strong>Add with voice</strong>
+                      <small>Describe the expense out loud</small>
                     </span>
                   </button>
                 </motion.div>
@@ -980,7 +1508,6 @@ export default function HomePage() {
               <path d="M4 19V5" />
               <path d="M4 19h16" />
               <path d="m7 15 4-4 3 3 5-6" />
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17"/><rect x="3" y="3" width="7" height="7"/><path d="M12 3v8"/></svg>
             </Icon>
             <span>Transaction</span>
           </button>
@@ -1159,41 +1686,41 @@ export default function HomePage() {
                   className="home-sheet-form"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (sendMoneyPerson && sendMoneyAmount > 0) {
-                      const value = Math.round(sendMoneyAmount);
-                      setSplits((previous) => [
-                        {
-                          id: Date.now(),
-                          title: `Sent money to ${sendMoneyPerson.name}`,
-                          categoryKey: "visa",
-                          amount: value,
-                          meta: "You paid a transfer",
-                          delta: Math.round((value * 3) / 4),
-                        },
-                        ...previous,
-                      ]);
-                      showToast(`Sent ₹${value.toLocaleString("en-IN")} to ${sendMoneyPerson.name}`);
-                    }
-                    closeSendMoney();
+                    if (!sendMoneyPerson || sendMoneyAmount <= 0) return;
+                    // No UPI/PSP provider is connected yet, so never pretend a
+                    // transfer happened. Show the truth and keep the sheet open.
+                    setSendMoneyNotice(
+                      "Transfers aren't connected yet, so no money was sent. You can settle a shared bill from its expense page once a UPI ID is added.",
+                    );
                   }}
                 >
                   <label className="home-field">
                     <span>Send to</span>
                     <select
-                      value={sendMoneyPerson?.name ?? ""}
+                      value={sendMoneyPerson?.key ?? ""}
                       onChange={(event) => {
-                        const person = PEOPLE.find((p) => p.name === event.target.value);
+                        setSendMoneyNotice(null);
+                        const person = contacts.find(
+                          (c) => c.key === event.target.value,
+                        );
                         setSendMoneyPerson(person ?? null);
                       }}
                       required
                     >
                       <option value="">Choose a person</option>
-                      {PEOPLE.map((person) => (
-                        <option key={person.name} value={person.name}>
+                      {contacts.map((person) => (
+                        <option key={person.key} value={person.key}>
                           {person.name}
+                          {person.registered ? "" : " (not on Evenly)"}
                         </option>
                       ))}
                     </select>
+                    {contacts.length === 0 && (
+                      <span className="home-field-hint">
+                        No contacts yet. Close this and sync your phone
+                        contacts under “People you can pay”.
+                      </span>
+                    )}
                   </label>
 
                   <label className="home-field">
@@ -1211,8 +1738,17 @@ export default function HomePage() {
                   </label>
 
                   <div className="home-sheet-preview">
-                    <span>Transfers are split equally with you + 3 friends</span>
+                    <span>
+                      Real transfers need a connected UPI provider. Nothing is
+                      sent from this screen.
+                    </span>
                   </div>
+
+                  {sendMoneyNotice && (
+                    <p className="home-sheet-notice" role="status">
+                      {sendMoneyNotice}
+                    </p>
+                  )}
 
                   <button type="submit" className="home-sheet-submit">
                     Send money
@@ -1268,27 +1804,51 @@ export default function HomePage() {
                   Choose a contact to pay for {payeeService.toLowerCase()}.
                 </p>
 
-                <div className="home-payee-list">
-                  {PEOPLE.map((person) => (
+                {contacts.length > 0 ? (
+                  <div className="home-payee-list">
+                    {contacts.map((person) => (
+                      <button
+                        key={person.key}
+                        type="button"
+                        className="home-payee"
+                        disabled={!person.registered}
+                        onClick={() => {
+                          showToast(
+                            `Selected ${person.name} for ${payeeService}`,
+                          );
+                          closePayeePicker();
+                        }}
+                      >
+                        <span className="home-person-avatar" aria-hidden="true">
+                          {person.initials}
+                        </span>
+                        <span className="home-payee-name">{person.name}</span>
+                        {!person.registered && (
+                          <span className="home-payee-meta">Not on Evenly</span>
+                        )}
+                        <span className="home-payee-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="home-payee-empty">
+                    <p>No contacts to pay yet.</p>
                     <button
-                      key={person.name}
                       type="button"
-                      className="home-payee"
-                      onClick={() => {
-                        showToast(`Selected ${person.name} for ${payeeService}`);
-                        closePayeePicker();
-                      }}
+                      className="home-people-sync"
+                      onClick={() => void handleSyncContacts()}
+                      disabled={contactsSyncing}
                     >
-                      <span className="home-person-avatar" aria-hidden="true">
-                        {person.initials}
-                      </span>
-                      <span className="home-payee-name">{person.name}</span>
-                      <span className="home-payee-arrow" aria-hidden="true">
-                        →
-                      </span>
+                      {contactsSyncing
+                        ? "Importing…"
+                        : canUseContactPicker
+                          ? "Sync phone contacts"
+                          : "Import contacts (.vcf)"}
                     </button>
-                  ))}
-                </div>
+                  </div>
+                )}
               </motion.div>
             </motion.div>
           )}
@@ -1397,6 +1957,20 @@ export default function HomePage() {
           )}
         </AnimatePresence>
       </div>
+
+      <ScanSplitFlow
+        open={splitFlowOpen}
+        onClose={() => setSplitFlowOpen(false)}
+        showToast={showToast}
+        onCreated={handleScanSplitCreated}
+      />
+
+      <VoiceExpenseFlow
+        open={voiceFlowOpen}
+        onClose={() => setVoiceFlowOpen(false)}
+        showToast={showToast}
+        onCreated={handleScanSplitCreated}
+      />
     </MotionConfig>
   );
 }

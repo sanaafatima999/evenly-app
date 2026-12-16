@@ -1,10 +1,90 @@
-import { NextResponse } from "next/server";
+import {
+  asString,
+  getAuthUser,
+  jsonError,
+  jsonOk,
+  notConfigured,
+  readJson,
+} from "~/lib/api/helpers";
+import { getAdminClient } from "~/lib/supabase/admin";
+import { isSupabaseAdminConfigured } from "~/lib/supabase/config";
+import { hashPhone, normalizePhone } from "~/lib/contacts";
 
+// GET /api/users — the signed-in user's profile
 export async function GET() {
-  return NextResponse.json({ message: "Users API endpoint" });
+  const auth = await getAuthUser();
+  if (auth.error) return auth.error;
+  if (!isSupabaseAdminConfigured()) return notConfigured();
+
+  const db = getAdminClient();
+  const { data, error } = await db
+    .from("profiles")
+    .select("*")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+
+  if (error) return jsonError(error.message, 500, "db_error");
+  return jsonOk(data);
 }
 
+// POST /api/users — update the signed-in user's profile
 export async function POST(request: Request) {
-  const data = await request.json();
-  return NextResponse.json({ message: "User created", data });
+  const auth = await getAuthUser();
+  if (auth.error) return auth.error;
+  if (!isSupabaseAdminConfigured()) return notConfigured();
+
+  const body = await readJson<Record<string, unknown>>(request);
+  if (!body) return jsonError("Invalid JSON body.");
+
+  const patch: Record<string, unknown> = {};
+
+  const fullName = asString(body.fullName ?? body.full_name);
+  if (fullName) patch.full_name = fullName;
+
+  const avatar = asString(body.avatarUrl ?? body.avatar_url);
+  if (avatar !== null) patch.avatar_url = avatar;
+
+  const upi = asString(body.upiVpa ?? body.upi_vpa);
+  if (upi !== null) patch.upi_vpa = upi;
+
+  const phoneRaw = body.phone;
+  if (phoneRaw !== undefined && phoneRaw !== null && phoneRaw !== "") {
+    const phone = normalizePhone(phoneRaw);
+    if (!phone) return jsonError("Invalid phone number.");
+    try {
+      patch.phone = phone;
+      patch.phone_hash = hashPhone(phone);
+    } catch {
+      return jsonError(
+        "CONTACT_HASH_SECRET is not configured.",
+        503,
+        "not_configured",
+      );
+    }
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return jsonError("No fields to update.");
+  }
+
+  const db = getAdminClient();
+  const { data, error } = await db
+    .from("profiles")
+    .update(patch)
+    .eq("id", auth.user.id)
+    .select("*")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      return jsonError(
+        "This phone number is already linked to another account.",
+        409,
+        "duplicate_phone",
+      );
+    }
+    return jsonError(error.message, 500, "db_error");
+  }
+
+  return jsonOk(data);
 }

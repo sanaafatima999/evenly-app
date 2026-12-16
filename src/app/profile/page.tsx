@@ -1,349 +1,320 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MotionConfig } from "framer-motion";
-import InstallAppButton from "~/components/pwa/InstallAppButton";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import ProfileShell from "~/components/profile/ProfileShell";
 
-type ProfileTab =
-  | "account"
-  | "payment"
-  | "coupon"
-  | "preference"
-  | "security"
-  | "about"
-  | "help";
+type Note = { tone: "ok" | "error" | "info"; text: string };
 
-const DEFAULT_INITIALS = "AK";
-
-// Initials avatar - no animal avatars
-function InitialsAvatar({ initials }: { initials: string }) {
-  return (
-    <span
-      className="home-avatar"
-      aria-hidden="true"
-      style={{
-        width: 36,
-        height: 36,
-        borderRadius: 50,
-        background: "#e8d5f0",
-        color: "#6c5ce7",
-        fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif",
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: 0.02,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        border: "2px solid #ffffff",
-      }}
-    >
-      {initials.split("").map((c, i) => (i < 2 ? <span key={i} style={{ marginRight: i === 0 ? 4 : 0 }}>{c}</span> : null))}
-    </span>
-  );
+interface UserProfile {
+  full_name?: string | null;
+  phone?: string | null;
 }
 
-function ProfileIconUpload({ onUpload }: { onUpload: (file: File) => void }) {
+const MENU = [
+  {
+    href: "/profile/payment",
+    label: "Payment method",
+    hint: "UPI ID friends use to settle bills",
+    icon: (
+      <>
+        <rect x="2.5" y="5" width="19" height="14" rx="3" />
+        <path d="M2.5 10h19" />
+      </>
+    ),
+  },
+  {
+    href: "/profile/preferences",
+    label: "Preferences",
+    hint: "Language, reminders, theme",
+    icon: (
+      <>
+        <path d="M4 6h10" />
+        <path d="M18 6h2" />
+        <circle cx="16" cy="6" r="2" />
+        <path d="M4 12h4" />
+        <path d="M12 12h8" />
+        <circle cx="10" cy="12" r="2" />
+        <path d="M4 18h12" />
+        <path d="M20 18h0" />
+        <circle cx="18" cy="18" r="2" />
+      </>
+    ),
+  },
+  {
+    href: "/profile/security",
+    label: "Security",
+    hint: "Sign-in and account protection",
+    icon: (
+      <>
+        <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+  },
+  {
+    href: "/profile/about",
+    label: "About",
+    hint: "How Evenly settles shared expenses",
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5" />
+        <path d="M12 8h.01" />
+      </>
+    ),
+  },
+  {
+    href: "/profile/help",
+    label: "Help & support",
+    hint: "Reminders, settlements and help",
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.1" />
+        <path d="M12 17h.01" />
+      </>
+    ),
+  },
+];
+
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
   return (
-    <div
-      className="profile-icon-upload"
-      role="button"
-      aria-label="Upload profile photo"
-      onClick={() => {
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = "image/*";
-        input.onchange = (e) => {
-          const file = (e.target as HTMLInputElement).files?.[0];
-          if (file) onUpload(file);
-        };
-        input.click();
-      }}
-    >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="9" cy="9" r="9" />
-        <path d="M5 15l7-7 7 7" />
-      </svg>
-    </div>
+    parts
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?"
   );
 }
 
 export default function ProfilePage() {
-  const storedInitials = typeof window !== "undefined" ? localStorage.getItem("evenly-initials") : null;
-  const initialsValue = storedInitials ?? DEFAULT_INITIALS;
-  const [initials, setInitials] = useState(initialsValue);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [backendReady, setBackendReady] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileNote, setProfileNote] = useState<Note | null>(null);
 
-  const storedName = typeof window !== "undefined" ? localStorage.getItem("evenly-name") : null;
-  const nameValue = storedName ?? "";
-  const [name, setName] = useState(nameValue);
-
-  const storedPhone = typeof window !== "undefined" ? localStorage.getItem("evenly-phone") : null;
-  const phoneValue = storedPhone ?? "";
-  const [phone, setPhone] = useState(phoneValue);
-
-  const [tab, setTab] = useState<ProfileTab>("account");
-
+  // Load the real profile when the backend is reachable; otherwise show any
+  // values saved on this device so the form is still usable offline.
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("evenly-initials", initials);
-      localStorage.setItem("evenly-name", name);
-      localStorage.setItem("evenly-phone", phone);
+    let cancelled = false;
+
+    const localTimer = setTimeout(() => {
+      if (cancelled) return;
+      const localName = localStorage.getItem("evenly-name") ?? "";
+      const localPhone = localStorage.getItem("evenly-phone") ?? "";
+      setName((current) => current || localName);
+      setPhone((current) => current || localPhone);
+    }, 0);
+
+    fetch("/api/users", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) return null;
+        return (payload?.data ?? null) as UserProfile | null;
+      })
+      .then((profile) => {
+        if (cancelled || !profile) return;
+        setBackendReady(true);
+        setName(profile.full_name ?? "");
+        setPhone(profile.phone ?? "");
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(localTimer);
+    };
+  }, []);
+
+  const displayName = name.trim();
+  const initials = displayName ? initialsFromName(displayName) : "Y";
+
+  const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+
+    if (!trimmedName) {
+      setProfileNote({
+        tone: "error",
+        text: "Enter the name you want friends to see.",
+      });
+      return;
     }
-  }, [initials, name, phone]);
+    const digits = trimmedPhone.replace(/\D/g, "");
+    if (trimmedPhone && (digits.length < 8 || digits.length > 15)) {
+      setProfileNote({
+        tone: "error",
+        text: "Enter a valid phone number with 8–15 digits.",
+      });
+      return;
+    }
 
-  const tabs: ProfileTab[] = [
-    "payment",
-    "coupon",
-    "preference",
-    "security",
-    "about",
-    "help",
-    "account",
-  ];
+    setSavingProfile(true);
+    setProfileNote(null);
 
-  const tabNames: Record<ProfileTab, string> = {
-    payment: "Payment method",
-    coupon: "Coupon",
-    preference: "Preference & security",
-    security: "Security",
-    about: "About",
-    help: "Help & support",
-    account: "Account",
-  };
-
-  // Personal info content - displayed at the top of profile page
-  const personalInfoContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Personal info</h2>
-
-      <div className="profile-field">
-        <label className="profile-label">Name</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter your full name"
-          className="profile-input"
-          aria-label="Full name"
-        />
-      </div>
-
-      <div className="profile-field">
-        <label className="profile-label">Phone</label>
-        <input
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+91 98765 43210"
-          className="profile-input"
-          aria-label="Phone number"
-          inputMode="tel"
-        />
-      </div>
-    </div>
-  );
-
-  const paymentMethodTabs = [
-    { key: "bank", label: "Bank account" },
-    { key: "rupay", label: "RuPay credit card on UPI" },
-    { key: "credit", label: "Credit line" },
-  ];
-
-  const paymentContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Payment method</h2>
-
-      <div className="payment-methods">
-        {paymentMethodTabs.map((m, index) => {
-          const isActive = index === 0;
-          return (
-            <div key={m.key} className={"payment-method-tab" + (isActive ? " active" : "")}>
-              <div className="payment-method-header">
-                <span>{m.label}</span>
-              </div>
-              {m.key === "bank" && <p className="payment-method-desc">Add your bank account details</p>}
-              {m.key === "rupay" && <p className="payment-method-desc">Link your RuPay credit card with UPI</p>}
-              {m.key === "credit" && <p className="payment-method-desc">Pre-sanctioned credit line</p>}
-              <button className="payment-method-btn">
-                {m.key === "bank" ? "Add bank account" : m.key === "rupay" ? "Add RuPay card" : "Add credit line"}
-              </button>
-            </div>
+    let synced = false;
+    try {
+      if (backendReady) {
+        const response = await fetch("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: trimmedName,
+            ...(trimmedPhone ? { phone: trimmedPhone } : {}),
+          }),
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            payload?.error?.message ?? "Could not save your profile.",
           );
-        })}
-      </div>
-    </div>
-  );
+        }
+        synced = true;
+        const profile = (payload?.data ?? null) as UserProfile | null;
+        if (profile) {
+          setName(profile.full_name ?? trimmedName);
+          setPhone(profile.phone ?? trimmedPhone);
+        }
+      }
 
-  const couponContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Coupon</h2>
-      <p className="coupon-text">Get rewards</p>
-      <button className="get-rewards-btn">Get rewards</button>
-    </div>
-  );
+      localStorage.setItem("evenly-name", trimmedName);
+      localStorage.setItem("evenly-phone", trimmedPhone);
+      localStorage.setItem("evenly-initials", initialsFromName(trimmedName));
 
-  const preferenceContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Preference & security</h2>
-      <div className="preference-tabs">
-        <button className="pref-tab active">Biometrics and screen lock</button>
-        <button className="pref-tab">Change passcode</button>
-        <button className="pref-tab">Blocked accounts</button>
-        <button className="pref-tab">Languages</button>
-        <button className="pref-tab">Bills and notifications</button>
-        <button className="pref-tab">Permission</button>
-        <button className="pref-tab">Reminders</button>
-        <button className="pref-tab">Theme</button>
-      </div>
-    </div>
-  );
-
-  const securityContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Security</h2>
-      <p>Security settings go here</p>
-    </div>
-  );
-
-  const aboutContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">About</h2>
-      <p>Evenly — Split expenses, keep friendships.</p>
-    </div>
-  );
-
-  const helpContent = (
-    <div className="profile-section">
-      <h2 className="profile-section-title">Help & support</h2>
-      <p>Contact support or view help articles</p>
-    </div>
-  );
-
-  const profileContents: Record<ProfileTab, React.ReactNode> = {
-    payment: paymentContent,
-    coupon: couponContent,
-    preference: preferenceContent,
-    security: securityContent,
-    about: aboutContent,
-    help: helpContent,
-    account: personalInfoContent,
-  };
-
-  // Compute active state for stacked nav
-  const activeIndex = tabs.indexOf(tab);
-
-  // Stacked nav items - one column, vertical layout
-  const navItems = tabs.map((t, i) => ({
-    key: t,
-    name: tabNames[t],
-    isActive: i === activeIndex,
-  }));
-
-  // Simple button styles - no problematic textAlign
-  const navBtnStyle = {
-    background: "none",
-    border: "none",
-    color: "#e8d5f0",
-    padding: "8px 12px",
-    borderRadius: 0,
-    fontSize: 13,
-    fontWeight: 500,
-    cursor: "pointer",
-    width: "100%",
-    margin: "0 0 2px 0",
-  };
-
-  const activeBtnStyle = {
-    ...navBtnStyle,
-    color: "#6c5ce7",
-    background: "rgba(108, 92, 231, 0.25)",
+      setProfileNote(
+        synced
+          ? { tone: "ok", text: "Personal info saved." }
+          : {
+              tone: "info",
+              text: "Saved on this device only — your account backend isn't reachable right now.",
+            },
+      );
+    } catch (err) {
+      setProfileNote({
+        tone: "error",
+        text:
+          err instanceof Error ? err.message : "Could not save your profile.",
+      });
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div
-        className="profile-screen"
-        style={{
-          backgroundColor: "#0b0e17",
-          color: "#e8d5f0",
-          minHeight: "100vh",
-        }}
-      >
-        <header
-          className="profile-header"
-          style={{
-            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-            padding: "12px 20px",
-            position: "relative",
-          }}
-        >
-          {/* Back button in top left corner */}
-          <button
-            type="button"
-            className="back-btn"
-            style={{
-              position: "absolute",
-              left: "16px",
-              top: "16px",
-              background: "none",
-              border: "none",
-              color: "#e8d5f0",
-              fontSize: 20,
-              cursor: "pointer",
-              zIndex: 10,
-            }}
-            aria-label="Go back"
-          >
-            ←
-          </button>
-
-          {/* Initials avatar on the right side - no animal avatars */}
-          <div className="profile-header-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <InitialsAvatar initials={initials} />
-            <button
-              className="edit-initials-btn"
-              style={{ color: "#6c5ce7", borderColor: "#6c5ce7", padding: "4px 8px" }}
-            >
-              Edit initials
-            </button>
-            <InstallAppButton />
+    <ProfileShell title="Profile" backHref="/home" backLabel="Back to home">
+      {/* Personal info sits at the top of the page */}
+      <section className="profile-card" aria-labelledby="profile-personal-title">
+        <div className="profile-card-head">
+          <span className="profile-avatar" aria-hidden="true">
+            {initials}
+          </span>
+          <div className="profile-card-heading">
+            <h2 id="profile-personal-title" className="profile-card-title">
+              Personal info
+            </h2>
+            <p className="profile-card-sub">
+              {displayName || "Your name and phone number"}
+            </p>
           </div>
-        </header>
+        </div>
 
-        <nav className="profile-nav" style={{display: "flex", flexDirection: "column", gap: 2, padding: "8px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.1)"}}>
-          {navItems.map((item) => (
-            <button
-              key={item.key}
-              className="profile-nav-item"
-              style={item.isActive ? activeBtnStyle : navBtnStyle}
-              onClick={() => setTab(item.key as ProfileTab)}
-              role="tab"
+        <form
+          className="profile-form"
+          onSubmit={(event) => void handleSaveProfile(event)}
+        >
+          <label className="profile-field">
+            <span className="profile-label">Name</span>
+            <input
+              className="profile-input"
+              type="text"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setProfileNote(null);
+              }}
+              placeholder="Your full name"
+              autoComplete="name"
+            />
+          </label>
+
+          <label className="profile-field">
+            <span className="profile-label">Phone</span>
+            <input
+              className="profile-input"
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                setProfileNote(null);
+              }}
+              placeholder="+91 98765 43210"
+              autoComplete="tel"
+            />
+          </label>
+
+          {profileNote && (
+            <p
+              className={`profile-note is-${profileNote.tone}`}
+              role={profileNote.tone === "error" ? "alert" : "status"}
             >
-              {item.name}
-            </button>
-          ))}
-        </nav>
-
-        <main className="profile-main" style={{ padding: "20px" }}>
-          {profileContents[tab]}
-
-          {/* Refer and earn button */}
-          {tab === "account" && (
-            <div className="profile-section" style={{ marginTop: "16px", width: "100%" }}>
-              <button className="get-rewards-btn">Refer and earn</button>
-            </div>
+              {profileNote.text}
+            </p>
           )}
-        </main>
-      </div>
-    </MotionConfig>
+
+          <button
+            type="submit"
+            className="profile-save-btn"
+            disabled={savingProfile}
+          >
+            {savingProfile ? "Saving…" : "Save personal info"}
+          </button>
+        </form>
+      </section>
+
+      {/* One row per settings area; each opens its own page */}
+      <nav className="profile-menu" aria-label="Profile settings">
+        {MENU.map((item) => (
+          <Link key={item.href} href={item.href} className="profile-menu-row">
+            <span className="profile-menu-icon" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {item.icon}
+              </svg>
+            </span>
+            <span className="profile-menu-text">
+              <span className="profile-menu-label">{item.label}</span>
+              <span className="profile-menu-hint">{item.hint}</span>
+            </span>
+            <span className="profile-menu-chevron" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </span>
+          </Link>
+        ))}
+      </nav>
+    </ProfileShell>
   );
 }

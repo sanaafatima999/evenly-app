@@ -1,0 +1,1496 @@
+﻿"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { allocateEqual, allocateProportional } from "~/lib/split/allocate";
+
+/**
+ * AI Voice Expense Entry.
+ *
+ * - Speech is captured with the browser's real SpeechRecognition API (en-IN /
+ *   en-US); there is no simulated transcript.
+ * - Understanding happens on the server via /api/ai/expense/parse, which calls
+ *   the configured AI model and validates its JSON before returning.
+ * - Nothing is saved until the user confirms the preview. Identified people
+ *   must be chosen deliberately; a spoken name never triggers a payment.
+ */
+
+type Step = "listen" | "people" | "preview" | "done";
+
+interface MatchCandidate {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  upiReady: boolean;
+  score: number;
+  source: "contact" | "directory";
+}
+
+interface Person {
+  key: string;
+  userId: string | null;
+  name: string;
+  isCreator: boolean;
+  spokenName: string | null;
+  amountMinor: number | null;
+  candidates: MatchCandidate[];
+  resolved: boolean;
+}
+
+interface Draft {
+  totalMinor: number | null;
+  description: string | null;
+  merchant: string | null;
+  category: string | null;
+  date: string | null;
+  splitMode: "equal" | "unequal" | "item" | null;
+  participants: { name: string; amountMinor: number | null; isCreator: boolean }[];
+  paidBy: string | null;
+  paymentStatus: string | null;
+  missing: string[];
+  question: string | null;
+}
+
+interface CreatedBill {
+  bill: { id: string; merchant_name: string | null; bill_total_minor: number };
+  participants: {
+    id: string;
+    user_id: string | null;
+    display_name: string;
+    share_minor: number;
+  }[];
+}
+
+interface SpeechAlternative {
+  transcript: string;
+}
+interface SpeechResult {
+  isFinal: boolean;
+  [index: number]: SpeechAlternative;
+}
+interface SpeechResultList {
+  length: number;
+  [index: number]: SpeechResult;
+}
+interface SpeechEvent {
+  resultIndex: number;
+  results: SpeechResultList;
+}
+interface Recognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: SpeechEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  showToast: (message: string) => void;
+  onCreated: (summary: {
+    id: string;
+    title: string;
+    amount: number;
+    participantCount: number;
+    yourShareMinor: number;
+  }) => void;
+}
+
+const CATEGORY_OPTIONS = [
+  ["food", "Food"],
+  ["cabs", "Cabs"],
+  ["shopping", "Shopping"],
+  ["movies", "Movies"],
+  ["bills", "Bills"],
+  ["hotels", "Hotels"],
+  ["flights", "Flights"],
+  ["stays", "Stays"],
+  ["forex", "Forex"],
+  ["hospital", "Hospital"],
+  ["visa", "Visa"],
+  ["other", "Other"],
+] as const;
+
+const EXAMPLES = [
+  "We spent 1,800 rupees on lunch. Split equally between me, Ayesha and Sara.",
+  "Taxi to airport was 640. Split it between me and Rohan.",
+  "Change the total to 2,000.",
+  "Remove Sara.",
+];
+
+function toMinor(value: string | number | null): number {
+  const numeric =
+    typeof value === "number"
+      ? value
+      : value === null || value === ""
+        ? NaN
+        : Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.round(numeric * 100);
+}
+
+function inr(minor: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
+}
+
+function initialsOf(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
+}
+
+function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function speechCtor(): (new () => Recognition) | null {
+  if (typeof window === "undefined") return null;
+  const scoped = window as unknown as {
+    SpeechRecognition?: new () => Recognition;
+    webkitSpeechRecognition?: new () => Recognition;
+  };
+  return scoped.SpeechRecognition ?? scoped.webkitSpeechRecognition ?? null;
+}
+
+export default function VoiceExpenseFlow({
+  open,
+  onClose,
+  showToast,
+  onCreated,
+}: Props) {
+  const [step, setStep] = useState<Step>("listen");
+  const [supported, setSupported] = useState(true);
+  const [lang, setLang] = useState("en-IN");
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState("");
+  const [transcript, setTranscript] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<string | null>(null);
+
+  const [profile, setProfile] = useState<{
+    id: string;
+    full_name: string | null;
+  } | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+
+  const [totalInput, setTotalInput] = useState("");
+  const [description, setDescription] = useState("");
+  const [merchant, setMerchant] = useState("");
+  const [category, setCategory] = useState<string>("other");
+  const [date, setDate] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
+  const [mode, setMode] = useState<"equal" | "unequal">("equal");
+  const [custom, setCustom] = useState<Record<string, string>>({});
+  const [includeCreator, setIncludeCreator] = useState(true);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<MatchCandidate[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const [correctionText, setCorrectionText] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<CreatedBill | null>(null);
+
+  const recognitionRef = useRef<Recognition | null>(null);
+  const finalRef = useRef("");
+  const correctionRef = useRef(false);
+  const openRef = useRef(false);
+  const submitKeyRef = useRef<string | null>(null);
+
+  const reset = useCallback(() => {
+    setStep("listen");
+    setListening(false);
+    setInterim("");
+    setTranscript("");
+    setProcessing(false);
+    setError(null);
+    setQuestion(null);
+    setPeople([]);
+    setTotalInput("");
+    setDescription("");
+    setMerchant("");
+    setCategory("other");
+    setDate("");
+    setPaymentStatus(null);
+    setMode("equal");
+    setCustom({});
+    setIncludeCreator(true);
+    setSearchQuery("");
+    setSearchResults([]);
+    setCorrectionText("");
+    setCreating(false);
+    setCreated(null);
+    submitKeyRef.current = null;
+  }, []);
+
+  // Resolve the signed-in user so the payer is always a real profile.
+  useEffect(() => {
+    if (!open) {
+      openRef.current = false;
+      recognitionRef.current?.abort();
+      return;
+    }
+    openRef.current = true;
+
+    let cancelled = false;
+    const supportsSpeech = Boolean(speechCtor());
+    fetch("/api/users")
+      .then(async (response) => {
+        const json = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(json?.error?.message ?? "Sign in to add an expense.");
+        }
+        return (json?.data ?? null) as {
+          id: string;
+          full_name: string | null;
+        } | null;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setSupported(supportsSpeech);
+        if (!data) return;
+        setProfile(data);
+        setPeople((previous) =>
+          previous.some((person) => person.isCreator)
+            ? previous
+            : [
+                {
+                  key: data.id,
+                  userId: data.id,
+                  name: data.full_name ?? "You",
+                  isCreator: true,
+                  spokenName: null,
+                  amountMinor: null,
+                  candidates: [],
+                  resolved: true,
+                },
+              ],
+        );
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, reset]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      recognitionRef.current?.abort();
+    },
+    [],
+  );
+
+  const currentDraft = useCallback((): Draft => {
+    let customSum = 0;
+    for (const person of people) {
+      if (person.isCreator) continue;
+      customSum += toMinor(custom[person.key] ?? "");
+    }
+    const total = toMinor(totalInput);
+    const creatorAmount =
+      mode === "unequal"
+        ? includeCreator
+          ? Math.max(0, total - customSum)
+          : 0
+        : null;
+
+    return {
+      totalMinor: total || null,
+      description: description || null,
+      merchant: merchant || null,
+      category: category as Draft["category"],
+      date: date || null,
+      splitMode: mode,
+      participants: people.map((person) => ({
+        name: person.isCreator ? "You" : person.name,
+        amountMinor: person.isCreator
+          ? creatorAmount
+          : mode === "unequal"
+            ? toMinor(custom[person.key] ?? "") || 0
+            : null,
+        isCreator: person.isCreator,
+      })),
+      paidBy: "You",
+      paymentStatus,
+      missing: [],
+      question: null,
+    };
+  }, [
+    totalInput,
+    description,
+    merchant,
+    category,
+    date,
+    mode,
+    people,
+    custom,
+    paymentStatus,
+    includeCreator,
+  ]);
+
+  const applyDraft = useCallback(
+    (draft: Draft, matches: Record<string, MatchCandidate[]>) => {
+      setTotalInput(draft.totalMinor ? String(draft.totalMinor / 100) : "");
+      setDescription(draft.description ?? draft.merchant ?? "");
+      setMerchant(draft.merchant ?? "");
+      setCategory(draft.category ?? "other");
+      setDate(draft.date ?? "");
+      setPaymentStatus(draft.paymentStatus ?? null);
+      setQuestion(draft.question ?? null);
+
+      const spokenMode =
+        draft.splitMode === "unequal" || draft.splitMode === "item"
+          ? "unequal"
+          : "equal";
+      setMode(spokenMode);
+
+      setPeople((previous) => {
+        const creator =
+          previous.find((person) => person.isCreator) ??
+          (profile
+            ? {
+                key: profile.id,
+                userId: profile.id,
+                name: profile.full_name ?? "You",
+                isCreator: true,
+                spokenName: null,
+                amountMinor: null,
+                candidates: [],
+                resolved: true,
+              }
+            : null);
+
+        const previousByName = new Map<string, Person>();
+        previous.forEach((person) => {
+          if (person.spokenName) {
+            previousByName.set(normalizeName(person.spokenName), person);
+          }
+          previousByName.set(normalizeName(person.name), person);
+        });
+
+        const next: Person[] = [];
+        if (creator) next.push(creator);
+
+        for (const participant of draft.participants) {
+          if (participant.isCreator) continue;
+          const key = normalizeName(participant.name);
+          const existing = previousByName.get(key);
+          if (existing && !existing.isCreator) {
+            next.push({
+              ...existing,
+              amountMinor: participant.amountMinor,
+            });
+            continue;
+          }
+
+          const candidates = matches[participant.name] ?? [];
+          const best = candidates[0];
+          const autoResolved = Boolean(
+            candidates.length === 1 && best && best.score >= 0.8,
+          );
+
+          next.push({
+            key: autoResolved ? best.id : `spoken-${key || Date.now()}`,
+            userId: autoResolved ? best.id : null,
+            name: autoResolved ? best.name : participant.name,
+            isCreator: false,
+            spokenName: participant.name,
+            amountMinor: participant.amountMinor,
+            candidates,
+            resolved: autoResolved,
+          });
+        }
+
+        return next;
+      });
+
+      const amounts: Record<string, string> = {};
+      for (const participant of draft.participants) {
+        if (participant.isCreator) continue;
+        if (
+          typeof participant.amountMinor === "number" &&
+          participant.amountMinor > 0
+        ) {
+          const candidates = matches[participant.name] ?? [];
+          const best = candidates[0];
+          const key =
+            candidates.length === 1 && best && best.score >= 0.8
+              ? best.id
+              : `spoken-${normalizeName(participant.name)}`;
+          amounts[key] = String(participant.amountMinor / 100);
+        }
+      }
+
+      // "Make my share 500" gives the payer an explicit amount. Re-scale the
+      // other custom amounts so the payer's residual lands exactly there.
+      const total = draft.totalMinor ?? 0;
+      const desiredCreator =
+        draft.participants.find((participant) => participant.isCreator)
+          ?.amountMinor ?? null;
+      if (
+        draft.splitMode === "unequal" &&
+        total > 0 &&
+        desiredCreator !== null &&
+        desiredCreator > 0
+      ) {
+        const entries = Object.entries(amounts)
+          .map(([key, value]) => [key, toMinor(value)] as const)
+          .filter(([, value]) => value > 0);
+        const othersSum = entries.reduce((sum, [, value]) => sum + value, 0);
+        const target = Math.max(0, total - desiredCreator);
+        if (entries.length > 0 && othersSum > 0 && othersSum !== target) {
+          const parts = allocateProportional(
+            target,
+            entries.map(([, value]) => value),
+          );
+          entries.forEach(([key], index) => {
+            amounts[key] = String(parts[index] / 100);
+          });
+        }
+      }
+
+      setCustom(amounts);
+
+      const needsPeople = draft.participants
+        .filter((participant) => !participant.isCreator)
+        .some((participant) => {
+          const candidates = matches[participant.name] ?? [];
+          return !(candidates.length === 1 && candidates[0].score >= 0.8);
+        });
+
+      setStep(draft.totalMinor === null || needsPeople ? "people" : "preview");
+    },
+    [profile],
+  );
+
+  const parseTranscript = useCallback(
+    async (text: string, correcting: boolean) => {
+      setProcessing(true);
+      setError(null);
+      try {
+        const response = await fetch("/api/ai/expense/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transcript: text,
+            correcting,
+            draft: correcting ? currentDraft() : null,
+          }),
+        });
+        const json = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            json?.error?.message ?? "Could not understand that expense.",
+          );
+        }
+        const data = json?.data as {
+          draft: Draft;
+          matches: Record<string, MatchCandidate[]>;
+        };
+        if (!data?.draft) throw new Error("No draft was returned.");
+
+        applyDraft(data.draft, data.matches ?? {});
+        if (correcting) showToast("Draft updated — review the new total");
+        setCorrectionText("");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Something went wrong.");
+        if (correcting) setStep("preview");
+      } finally {
+        setProcessing(false);
+      }
+    },
+    [applyDraft, currentDraft, showToast],
+  );
+
+  const startListening = useCallback(
+    async (correcting: boolean) => {
+      const Ctor = speechCtor();
+      if (!Ctor) {
+        setSupported(false);
+        setError(
+          "This browser doesn't support speech recognition. Use Chrome/Edge on Android or desktop, or enter the expense manually.",
+        );
+        return;
+      }
+
+      setError(null);
+      correctionRef.current = correcting;
+
+      // Explicitly request microphone permission first for a clear error.
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch {
+        setError(
+          "Microphone permission was denied. You can still enter the expense manually.",
+        );
+        return;
+      }
+
+      if (!openRef.current) return;
+
+      const recognition = new Ctor();
+      recognitionRef.current = recognition;
+      finalRef.current = "";
+      setInterim("");
+      setTranscript("");
+      setListening(true);
+
+      recognition.lang = lang;
+      recognition.continuous = false;
+      recognition.interimResults = true;
+
+      recognition.onresult = (event) => {
+        let finalText = finalRef.current;
+        let interimText = "";
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const result = event.results[i];
+          if (result.isFinal) finalText += `${result[0].transcript} `;
+          else interimText += result[0].transcript;
+        }
+        finalRef.current = finalText;
+        setTranscript(finalText.trim());
+        setInterim(interimText);
+      };
+
+      recognition.onerror = (event) => {
+        const messages: Record<string, string> = {
+          "not-allowed": "Microphone permission was blocked in this browser.",
+          "no-speech": "We didn't hear anything. Try again a little closer.",
+          "audio-capture": "No microphone was found on this device.",
+          network: "Speech recognition needs a network connection.",
+          aborted: "",
+        };
+        const message = messages[event.error] ?? `Speech error: ${event.error}`;
+        if (message) setError(message);
+        setListening(false);
+      };
+
+      recognition.onend = () => {
+        setListening(false);
+        setInterim("");
+        const text = finalRef.current.trim();
+        if (text) void parseTranscript(text, correctionRef.current);
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        setError("Could not start listening. Please try again.");
+        setListening(false);
+      }
+    },
+    [lang, parseTranscript],
+  );
+
+  const stopListening = useCallback(() => {
+    recognitionRef.current?.stop();
+    setListening(false);
+  }, []);
+
+  // Friend search for manual participant selection / adding people.
+  useEffect(() => {
+    const term = searchQuery.trim();
+    let cancelled = false;
+
+    const timer = setTimeout(
+      () => {
+        if (cancelled) return;
+        if (term.length < 2) {
+          setSearchResults([]);
+          setSearching(false);
+          return;
+        }
+        setSearching(true);
+        fetch(`/api/users/search?q=${encodeURIComponent(term)}`)
+          .then(async (response) => {
+            const json = await response.json().catch(() => null);
+            if (!response.ok) throw new Error("search failed");
+            return (json?.data ?? []) as {
+              id: string;
+              full_name: string | null;
+              avatar_url: string | null;
+              upi_vpa: string | null;
+            }[];
+          })
+          .then((rows) => {
+            if (cancelled) return;
+            setSearchResults(
+              rows.map((row) => ({
+                id: row.id,
+                name: row.full_name ?? "Evenly user",
+                avatarUrl: row.avatar_url,
+                upiReady: Boolean(row.upi_vpa),
+                score: 1,
+                source: "directory" as const,
+              })),
+            );
+          })
+          .catch(() => {
+            if (!cancelled) setSearchResults([]);
+          })
+          .finally(() => {
+            if (!cancelled) setSearching(false);
+          });
+      },
+      term.length < 2 ? 0 : 300,
+    );
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
+
+  const creatorKey = useMemo(
+    () => people.find((person) => person.isCreator)?.key ?? "",
+    [people],
+  );
+
+  const keys = useMemo(() => people.map((person) => person.key), [people]);
+  const splitKeys = useMemo(
+    () =>
+      includeCreator
+        ? keys
+        : keys.filter((key) => key !== creatorKey),
+    [keys, includeCreator, creatorKey],
+  );
+
+  const totalMinor = toMinor(totalInput);
+
+  const shares = useMemo<Record<string, number>>(() => {
+    if (totalMinor <= 0 || splitKeys.length === 0) return {};
+    if (mode === "equal") {
+      const parts = allocateEqual(totalMinor, splitKeys.length);
+      const result: Record<string, number> = {};
+      keys.forEach((key) => {
+        result[key] = 0;
+      });
+      splitKeys.forEach((key, index) => {
+        result[key] = parts[index];
+      });
+      return result;
+    }
+
+    const result: Record<string, number> = {};
+    keys.forEach((key) => {
+      result[key] = 0;
+    });
+    let entered = 0;
+    for (const key of splitKeys) {
+      if (key === creatorKey) continue;
+      const value = toMinor(custom[key] ?? "");
+      result[key] = value;
+      entered += value;
+    }
+    if (includeCreator) result[creatorKey] = Math.max(0, totalMinor - entered);
+    return result;
+  }, [
+    totalMinor,
+    mode,
+    keys,
+    splitKeys,
+    custom,
+    creatorKey,
+    includeCreator,
+  ]);
+
+  const allocated = keys.reduce((sum, key) => sum + (shares[key] ?? 0), 0);
+  const reconciles = totalMinor > 0 && allocated === totalMinor;
+
+  const unresolvedCount = people.filter(
+    (person) => !person.isCreator && !person.resolved,
+  ).length;
+
+  const resolvePerson = useCallback(
+    (personKey: string, candidate: MatchCandidate) => {
+      setPeople((previous) =>
+        previous.map((person) =>
+          person.key === personKey
+            ? {
+                ...person,
+                key: candidate.id,
+                userId: candidate.id,
+                name: candidate.name,
+                resolved: true,
+                candidates: [candidate],
+              }
+            : person,
+        ),
+      );
+      setCustom((previous) => {
+        if (!(personKey in previous)) return previous;
+        const next = { ...previous, [candidate.id]: previous[personKey] };
+        delete next[personKey];
+        return next;
+      });
+    },
+    [],
+  );
+
+  const addPerson = useCallback((candidate: MatchCandidate) => {
+    setPeople((previous) => {
+      if (previous.some((person) => person.userId === candidate.id)) {
+        return previous;
+      }
+      return [
+        ...previous,
+        {
+          key: candidate.id,
+          userId: candidate.id,
+          name: candidate.name,
+          isCreator: false,
+          spokenName: null,
+          amountMinor: null,
+          candidates: [candidate],
+          resolved: true,
+        },
+      ];
+    });
+    setSearchQuery("");
+    setSearchResults([]);
+  }, []);
+
+  const removePerson = useCallback((personKey: string) => {
+    setPeople((previous) =>
+      previous.filter(
+        (person) => person.isCreator || person.key !== personKey,
+      ),
+    );
+  }, []);
+
+  const startManual = useCallback(() => {
+    setError(null);
+    setQuestion(null);
+    setStep("preview");
+    showToast("Enter the amount and add people manually");
+  }, [showToast]);
+
+  const confirm = useCallback(async () => {
+    if (!reconciles) {
+      showToast(
+        `Shares add up to ${inr(allocated)} but the total is ${inr(totalMinor)}`,
+      );
+      return;
+    }
+    if (unresolvedCount > 0) {
+      showToast("Choose a person for every spoken name first");
+      setStep("people");
+      return;
+    }
+    if (people.filter((person) => !person.isCreator).length === 0) {
+      showToast("Add at least one person to split with");
+      setStep("people");
+      return;
+    }
+    if (!profile) {
+      showToast("Sign in to save this expense");
+      return;
+    }
+
+    setCreating(true);
+    if (!submitKeyRef.current) {
+      submitKeyRef.current =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `voice-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+    try {
+      const response = await fetch("/api/bills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          merchantName: merchant || description || null,
+          note: description || null,
+          category,
+          expenseDate: date || null,
+          currency: "INR",
+          splitMode: mode,
+          totalMinor,
+          includeCreator,
+          shares,
+          items: [],
+          charges: { taxMinor: 0, serviceMinor: 0, tipMinor: 0, otherMinor: 0 },
+          participants: people.map((person) => ({
+            key: person.userId ?? person.key,
+            userId: person.userId,
+            displayName: person.name,
+            isCreator: person.isCreator,
+          })),
+          idempotencyKey: submitKeyRef.current,
+        }),
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(json?.error?.message ?? "Could not save this expense.");
+      }
+      const bill = json?.data as CreatedBill | null;
+      if (!bill) throw new Error("Could not save this expense.");
+
+      setCreated(bill);
+      setStep("done");
+
+      const yourShare =
+        bill.participants.find((person) => person.user_id === profile.id)
+          ?.share_minor ?? 0;
+
+      onCreated({
+        id: bill.bill.id,
+        title: bill.bill.merchant_name
+          ? `Bill at ${bill.bill.merchant_name}`
+          : description || "Voice expense",
+        amount: Math.round(bill.bill.bill_total_minor / 100),
+        participantCount: bill.participants.length,
+        yourShareMinor: yourShare,
+      });
+      showToast("Expense saved — participants notified");
+    } catch (err) {
+      submitKeyRef.current = null;
+      showToast(
+        err instanceof Error ? err.message : "Could not save this expense.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  }, [
+    reconciles,
+    allocated,
+    totalMinor,
+    unresolvedCount,
+    profile,
+    description,
+    merchant,
+    category,
+    date,
+    mode,
+    includeCreator,
+    shares,
+    people,
+    onCreated,
+    showToast,
+  ]);
+
+  const close = useCallback(() => {
+    recognitionRef.current?.abort();
+    reset();
+    onClose();
+  }, [onClose, reset]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="home-sheet-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) close();
+          }}
+        >
+          <motion.div
+            className="home-sheet home-sheet--scanflow"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="voice-title"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+          >
+            <span className="home-sheet-grip" aria-hidden="true" />
+
+            <div className="home-sheet-head">
+              {step !== "listen" && step !== "done" && (
+                <button
+                  type="button"
+                  className="home-sheet-close"
+                  onClick={() => setStep(step === "preview" ? "people" : "listen")}
+                  aria-label="Back"
+                >
+                  ←
+                </button>
+              )}
+              <div className="home-sheet-heading">
+                <span className="home-sheet-eyebrow">
+                  AI voice entry ·{" "}
+                  {step === "listen"
+                    ? "Speak"
+                    : step === "people"
+                      ? "Match people"
+                      : step === "preview"
+                        ? "Review"
+                        : "Saved"}
+                </span>
+                <h2 id="voice-title" className="home-sheet-title">
+                  {step === "listen"
+                    ? "Add expense with voice"
+                    : step === "people"
+                      ? "Who did you mean?"
+                      : step === "preview"
+                        ? description || "Review expense"
+                        : "Expense saved"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="home-sheet-close"
+                onClick={close}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="home-scanflow-body">
+              {/* ── Listen ─────────────────────────────────────────────── */}
+              {step === "listen" && (
+                <div className="home-scanflow-step">
+                  {error && <p className="home-scan-error">{error}</p>}
+
+                  <div className="voice-stage">
+                    <button
+                      type="button"
+                      className={`voice-mic${listening ? " is-listening" : ""}`}
+                      onClick={() =>
+                        listening ? stopListening() : startListening(false)
+                      }
+                      aria-label={
+                        listening ? "Stop listening" : "Start voice input"
+                      }
+                      disabled={processing}
+                    >
+                      <svg
+                        width="30"
+                        height="30"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect x="9" y="2" width="6" height="12" rx="3" />
+                        <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
+                        <path d="M12 18v3M9 21h6" />
+                      </svg>
+                      <span className="voice-mic-ring" aria-hidden="true" />
+                    </button>
+
+                    <p className="voice-stage-title">
+                      {processing
+                        ? "Understanding…"
+                        : listening
+                          ? "Listening… tap to stop"
+                          : "Tap the mic and describe the expense"}
+                    </p>
+
+                    {(transcript || interim) && (
+                      <p className="voice-transcript">
+                        {transcript}
+                        {interim && <span className="voice-interim">{interim}</span>}
+                      </p>
+                    )}
+
+                    {!transcript && !interim && !listening && (
+                      <p className="home-scanflow-empty voice-hint">
+                        Try “We spent 1,800 rupees on lunch. Split equally between
+                        me, Ayesha and Sara.”
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="voice-lang-row">
+                    <label className="voice-lang">
+                      <span>Language</span>
+                      <select
+                        value={lang}
+                        onChange={(event) => setLang(event.target.value)}
+                      >
+                        <option value="en-IN">English (India)</option>
+                        <option value="en-US">English (US)</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className="home-scanflow-link"
+                      onClick={startManual}
+                    >
+                      Enter manually instead
+                    </button>
+                  </div>
+
+                  {!supported && (
+                    <p className="home-scanflow-empty">
+                      Speech recognition is not supported in this browser. Use
+                      Chrome or Edge, or enter the expense manually.
+                    </p>
+                  )}
+
+                  <div className="home-scanflow-block">
+                    <div className="home-scanflow-block-head">
+                      <strong>What you can say</strong>
+                    </div>
+                    <ul className="voice-examples">
+                      {EXAMPLES.map((example) => (
+                        <li key={example}>“{example}”</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <p className="home-scan-hint">
+                    Only the text is sent for understanding. Names and amounts are
+                    never acted on until you confirm the draft.
+                  </p>
+                </div>
+              )}
+
+              {/* ── People ─────────────────────────────────────────────── */}
+              {step === "people" && (
+                <div className="home-scanflow-step">
+                  {question && (
+                    <p className="voice-question">AI asks: {question}</p>
+                  )}
+                  {error && <p className="home-scan-error">{error}</p>}
+
+                  <div className="home-scanflow-block">
+                    <div className="home-scanflow-block-head">
+                      <strong>People on this expense</strong>
+                      <span className="home-section-hint">
+                        {unresolvedCount > 0
+                          ? `${unresolvedCount} need a choice`
+                          : "All matched"}
+                      </span>
+                    </div>
+
+                    {people.map((person) => (
+                      <div key={person.key} className="voice-person">
+                        <span className="home-person-avatar">
+                          {initialsOf(person.name)}
+                        </span>
+                        <div className="home-person-info">
+                          <strong>
+                            {person.name}
+                            {person.isCreator && (
+                              <em className="home-person-you">payer</em>
+                            )}
+                          </strong>
+                          <small>
+                            {person.isCreator
+                              ? "You paid this expense"
+                              : person.resolved
+                                ? "Matched on Evenly"
+                                : person.spokenName
+                                  ? `You said “${person.spokenName}” — choose the right person`
+                                  : "Not matched yet"}
+                          </small>
+                        </div>
+                        {!person.isCreator && (
+                          <button
+                            type="button"
+                            className="home-item-remove"
+                            aria-label={`Remove ${person.name}`}
+                            onClick={() => removePerson(person.key)}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+
+                    {people
+                      .filter(
+                        (person) => !person.isCreator && !person.resolved,
+                      )
+                      .map((person) => (
+                        <div key={`choices-${person.key}`} className="voice-choices">
+                          <strong>{person.spokenName ?? person.name}</strong>
+                          {person.candidates.length === 0 && (
+                            <p className="home-scanflow-empty">
+                              No Evenly user matched. Search below to pick someone,
+                              or keep them as a guest.
+                            </p>
+                          )}
+                          {person.candidates.map((candidate) => (
+                            <button
+                              key={candidate.id}
+                              type="button"
+                              className="voice-choice"
+                              onClick={() => resolvePerson(person.key, candidate)}
+                            >
+                              <span className="home-person-avatar">
+                                {initialsOf(candidate.name)}
+                              </span>
+                              <span>
+                                {candidate.name}
+                                <small>
+                                  {candidate.source === "contact"
+                                    ? "In your contacts"
+                                    : "On Evenly"}
+                                  {candidate.upiReady ? " · UPI ready" : ""}
+                                </small>
+                              </span>
+                              <em>{Math.round(candidate.score * 100)}%</em>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className="home-scanflow-link"
+                            onClick={() =>
+                              setPeople((previous) =>
+                                previous.map((entry) =>
+                                  entry.key === person.key
+                                    ? {
+                                        ...entry,
+                                        resolved: true,
+                                        userId: null,
+                                        name: entry.spokenName ?? entry.name,
+                                      }
+                                    : entry,
+                                ),
+                              )
+                            }
+                          >
+                            Keep as guest (no Evenly account)
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+
+                  <label className="home-field">
+                    <span>Search to add someone</span>
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Name or 10-digit mobile number"
+                    />
+                  </label>
+
+                  {searching && <p className="home-scanflow-empty">Searching…</p>}
+                  {searchResults.length > 0 && (
+                    <ul className="home-people-list">
+                      {searchResults.map((candidate) => (
+                        <li key={candidate.id}>
+                          <button
+                            type="button"
+                            className="home-person"
+                            onClick={() => addPerson(candidate)}
+                          >
+                            <span className="home-person-avatar">
+                              {initialsOf(candidate.name)}
+                            </span>
+                            <span className="home-person-info">
+                              <strong>{candidate.name}</strong>
+                              <small>On Evenly</small>
+                            </span>
+                            <span className="home-person-action">Add</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <button
+                    type="button"
+                    className="home-sheet-submit"
+                    onClick={() => setStep("preview")}
+                    disabled={unresolvedCount > 0}
+                  >
+                    Review expense
+                  </button>
+                </div>
+              )}
+
+              {/* ── Preview ────────────────────────────────────────────── */}
+              {step === "preview" && (
+                <div className="home-scanflow-step">
+                  {question && (
+                    <p className="voice-question">AI asks: {question}</p>
+                  )}
+                  {error && <p className="home-scan-error">{error}</p>}
+
+                  <label className="home-field">
+                    <span>Total amount</span>
+                    <div className="home-amount-wrap">
+                      <span className="home-amount-prefix" aria-hidden="true">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.01"
+                        value={totalInput}
+                        onChange={(event) => setTotalInput(event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </label>
+
+                  <label className="home-field">
+                    <span>Description</span>
+                    <input
+                      type="text"
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      placeholder="Lunch with friends"
+                    />
+                  </label>
+
+                  <div className="home-scanflow-grid">
+                    <label className="home-field">
+                      <span>Category</span>
+                      <select
+                        value={category}
+                        onChange={(event) => setCategory(event.target.value)}
+                      >
+                        {CATEGORY_OPTIONS.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="home-field">
+                      <span>Date</span>
+                      <input
+                        type="date"
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="home-split-tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === "equal"}
+                      className={`home-split-tab${mode === "equal" ? " is-active" : ""}`}
+                      onClick={() => setMode("equal")}
+                    >
+                      Equal
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === "unequal"}
+                      className={`home-split-tab${mode === "unequal" ? " is-active" : ""}`}
+                      onClick={() => setMode("unequal")}
+                    >
+                      Custom amounts
+                    </button>
+                  </div>
+
+                  <label className="voice-toggle">
+                    <input
+                      type="checkbox"
+                      checked={includeCreator}
+                      onChange={(event) =>
+                        setIncludeCreator(event.target.checked)
+                      }
+                    />
+                    <span>
+                      Include me in the split
+                      <small>
+                        Uncheck if you paid for others but aren&apos;t sharing the
+                        cost.
+                      </small>
+                    </span>
+                  </label>
+
+                  <div className="home-scanflow-block">
+                    <div className="home-scanflow-block-head">
+                      <strong>Each person pays</strong>
+                      <span
+                        className={`home-scanflow-reconcile${
+                          reconciles ? " is-ok" : " is-off"
+                        }`}
+                      >
+                        {reconciles
+                          ? "Adds up"
+                          : `${inr(allocated)} / ${inr(totalMinor)}`}
+                      </span>
+                    </div>
+
+                    {people.map((person) => (
+                      <div key={person.key} className="home-share-row">
+                        <span>
+                          {person.name}
+                          {person.isCreator && (
+                            <em className="home-person-you">you</em>
+                          )}
+                        </span>
+                        {mode === "unequal" &&
+                        !person.isCreator &&
+                        includeCreator ? (
+                          <div className="home-amount-wrap">
+                            <span
+                              className="home-amount-prefix"
+                              aria-hidden="true"
+                            >
+                              ₹
+                            </span>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
+                              value={custom[person.key] ?? ""}
+                              onChange={(event) =>
+                                setCustom((previous) => ({
+                                  ...previous,
+                                  [person.key]: event.target.value,
+                                }))
+                              }
+                              placeholder="0.00"
+                            />
+                          </div>
+                        ) : (
+                          <strong>{inr(shares[person.key] ?? 0)}</strong>
+                        )}
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      className="home-scanflow-link"
+                      onClick={() => setStep("people")}
+                    >
+                      + Add or change people
+                    </button>
+                  </div>
+
+                  {paymentStatus && (
+                    <p className="home-scanflow-empty">
+                      You mentioned payment status:{" "}
+                      <strong>{paymentStatus}</strong>. Statuses still update only
+                      after a verified settlement.
+                    </p>
+                  )}
+
+                  <div className="voice-correct">
+                    <div className="home-scanflow-block-head">
+                      <strong>Correct with your voice</strong>
+                    </div>
+                    <p className="home-scanflow-empty">
+                      “Change the total to 2,000”, “Remove Sara”, “Add Ahmed”, “Make
+                      my share 500 rupees”.
+                    </p>
+                    <button
+                      type="button"
+                      className={`voice-correct-mic${listening ? " is-listening" : ""}`}
+                      onClick={() =>
+                        listening ? stopListening() : startListening(true)
+                      }
+                      disabled={processing}
+                    >
+                      {listening ? "Listening… tap to stop" : "Speak a correction"}
+                    </button>
+                    <div className="voice-correct-row">
+                      <input
+                        type="text"
+                        value={correctionText}
+                        onChange={(event) =>
+                          setCorrectionText(event.target.value)
+                        }
+                        placeholder="Or type a correction"
+                      />
+                      <button
+                        type="button"
+                        disabled={!correctionText.trim() || processing}
+                        onClick={() =>
+                          void parseTranscript(correctionText.trim(), true)
+                        }
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="home-sheet-submit"
+                    onClick={confirm}
+                    disabled={creating || !reconciles}
+                  >
+                    {creating ? "Saving expense…" : "Confirm & save expense"}
+                  </button>
+                </div>
+              )}
+
+              {/* ── Done ───────────────────────────────────────────────── */}
+              {step === "done" && created && (
+                <div className="home-scanflow-step">
+                  <div className="home-scanflow-success">
+                    <span className="home-scanflow-success-icon">✓</span>
+                    <strong>Expense saved</strong>
+                    <p>
+                      {created.participants.length} people ·{" "}
+                      {inr(created.bill.bill_total_minor)}
+                    </p>
+                  </div>
+
+                  <div className="home-scanflow-block">
+                    {created.participants.map((person) => (
+                      <div key={person.id} className="home-share-row">
+                        <span>{person.display_name}</span>
+                        <strong>{inr(person.share_minor ?? 0)}</strong>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="home-scanflow-actions">
+                    <a
+                      className="home-sheet-submit"
+                      href={`/expenses/${created.bill.id}`}
+                    >
+                      View expense details
+                    </a>
+                    <button
+                      type="button"
+                      className="home-scan-secondary"
+                      onClick={close}
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
