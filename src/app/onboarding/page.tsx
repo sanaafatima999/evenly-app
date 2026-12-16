@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import {
   type Variants,
 } from "framer-motion";
 import InstallAppButton from "~/components/pwa/InstallAppButton";
+import ContactPermissionScreen from "~/components/contact-permission";
 import { SHOWCASE_CARDS } from "~/components/onboarding/cards";
 import {
   FoodPlateArt,
@@ -19,16 +20,17 @@ import {
   VillaArt,
 } from "~/components/onboarding/illustrations";
 
-const STEP_COUNT = 4;
+const STEP_COUNT = 5;
 
 const HEADLINES = [
   "Trips, stays and splits - all in one place",
   "Affordable hotel rates the internet never sees.",
   "Split bills, not friendships.",
   "Plan, book and adjust your trip in one chat",
+  "Find your friends on Evenly",
 ] as const;
 
-/* ── Motion vocabulary ────────────────────────────────────────────── */
+/* â”€â”€ Motion vocabulary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const EASE_IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
@@ -73,7 +75,7 @@ const villaListVariants: Variants = {
 
 const chatListVariants: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.1, delayChildren: 0.12 } },
+  show: { transition: { staggerChildren: 0.12, delayChildren: 0.1 } },
 };
 
 const feedVariants: Variants = {
@@ -109,13 +111,7 @@ const bubbleVariants: Variants = {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 180,
-      damping: 21,
-      mass: 0.95,
-      delay: 0.42,
-    },
+    transition: { type: "spring", stiffness: 180, damping: 21, mass: 0.95, delay: 0.42 },
   },
 };
 
@@ -134,40 +130,15 @@ const receiptVariants: Variants = {
   show: {
     opacity: 1,
     y: 0,
-    scale: 1,
     rotateX: 0,
     transition: { type: "spring", stiffness: 170, damping: 22, mass: 0.95 },
   },
 };
 
-const wordContainerVariants: Variants = {
-  hidden: {},
-  show: (delay: number) => ({
-    transition: { staggerChildren: 0.06, delayChildren: delay },
-  }),
-};
-
-/* Each word sweeps in from the right, sharpening from light to deep navy. */
-const wordVariants: Variants = {
-  hidden: { x: 60, opacity: 0, color: "#d8c3b4", filter: "blur(4px)" },
-  show: {
-    x: 0,
-    opacity: 1,
-    color: "#0b1444",
-    filter: "blur(0px)",
-    transition: {
-      x: { duration: 0.85, ease: EASE_OUT },
-      opacity: { duration: 0.4, ease: EASE_OUT },
-      color: { duration: 1.05, ease: EASE_OUT },
-      filter: { duration: 0.55, ease: EASE_OUT },
-    },
-  },
-};
-
-const RECEIPT_WAVE =
+const receiptWave =
   "M0 0H300V5" + "q-9.375 11-18.75 0".repeat(16) + "Z";
 
-/* ── Ambient luxury layer: drifting orbs ──────────────────────────── */
+/* â”€â”€ Ambient luxury layer: drifting orbs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const SPARKLES = [
   { left: "12%", top: "24%", size: 5, delay: "0s", duration: "4.6s" },
@@ -215,34 +186,7 @@ function AmbientLayer() {
   );
 }
 
-/* ── Headline: word-by-word mask reveal ───────────────────────────── */
-
-function LuxuryHeadline({ text, delay = 0.16 }: { text: string; delay?: number }) {
-  const words = text.split(" ");
-  return (
-    <motion.h1
-      className="ob-headline"
-      aria-label={text}
-      custom={delay}
-      variants={wordContainerVariants}
-      initial="hidden"
-      animate="show"
-    >
-      {words.map((word, index) => (
-        <span key={`${word}-${index}`}>
-          <span className="ob-word-mask" aria-hidden="true">
-            <motion.span className="ob-word" variants={wordVariants}>
-              {word}
-            </motion.span>
-          </span>
-          {index < words.length - 1 ? " " : null}
-        </span>
-      ))}
-    </motion.h1>
-  );
-}
-
-/* ── Screen 1: endless image-only cards scrolling top to bottom ──── */
+/* â”€â”€ Screen 1: endless image-only cards scrolling top to bottom â”€â”€â”€â”€ */
 
 const FLOW_COLUMNS = [0, 1, 2].map((column) =>
   SHOWCASE_CARDS.filter((_, index) => index % 3 === column),
@@ -289,7 +233,7 @@ function CardFlow() {
   );
 }
 
-/* ── Screen 2: depth stack with affordable hotel & member price ───── */
+/* â”€â”€ Screen 2: depth stack with affordable hotel & member price â”€â”€â”€â”€â”€ */
 
 const VILLA_BACK_CARDS = [
   {
@@ -331,11 +275,11 @@ function VillaStack() {
         <div className="ob-price-pill">
           <div className="ob-price-col">
             <span className="ob-price-label">Others</span>
-            <span className="ob-price-old">₹16,500</span>
+            <span className="ob-price-old">â‚¹16,500</span>
           </div>
           <div className="ob-price-col ob-price-col--crew">
             <span className="ob-price-tag">Evenly</span>
-            <span className="ob-price-new">₹12,500</span>
+            <span className="ob-price-new">â‚¹12,500</span>
           </div>
         </div>
       </motion.div>
@@ -343,7 +287,7 @@ function VillaStack() {
   );
 }
 
-/* ── Screen 3: food with friends + splitting the bill ─────────────── */
+/* â”€â”€ Screen 3: food with friends + splitting the bill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const FOOD_FRIENDS = [
   { id: "you", label: "You", tone: "#FFD7C2" },
@@ -370,7 +314,7 @@ function FoodFriendsStage() {
           </div>
           <div className="ob-food-meta">
             <span className="ob-food-name">Dinner at Vinayak</span>
-            <span className="ob-food-price">₹1,200</span>
+            <span className="ob-food-price">â‚¹1,200</span>
           </div>
         </motion.div>
 
@@ -394,7 +338,7 @@ function FoodFriendsStage() {
         <div className="ob-split-top">
           <div className="ob-split-heading">
             <span className="ob-split-eyebrow">Bill split</span>
-            <span className="ob-split-title">4 people · ₹1,200</span>
+            <span className="ob-split-title">4 people Â· â‚¹1,200</span>
           </div>
           <span className="ob-split-badge">1 tap</span>
         </div>
@@ -409,11 +353,11 @@ function FoodFriendsStage() {
         <div className="ob-split-foot">
           <div className="ob-split-col">
             <span>Each share</span>
-            <strong>₹300</strong>
+            <strong>â‚¹300</strong>
           </div>
           <div className="ob-split-col ob-split-col--back">
             <span>Back to you</span>
-            <strong>+₹900</strong>
+            <strong>+â‚¹900</strong>
           </div>
         </div>
       </motion.div>
@@ -421,7 +365,7 @@ function FoodFriendsStage() {
   );
 }
 
-/* ── Screen 4: chat feed with receipt-style hotel card ────────────── */
+/* â”€â”€ Screen 4: chat feed with receipt-style hotel card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 function StayGiftFeed() {
   return (
@@ -471,11 +415,11 @@ function StayGiftFeed() {
           <div className="ob-receipt-body">
             <div className="ob-receipt-row">
               <span className="ob-receipt-label">Evenly exclusive rate</span>
-              <span className="ob-receipt-rate">₹6,000</span>
+              <span className="ob-receipt-rate">â‚¹6,000</span>
             </div>
             <div className="ob-receipt-row ob-receipt-total">
               <span>Total</span>
-              <span>₹6,000</span>
+              <span>â‚¹6,000</span>
             </div>
           </div>
         </div>
@@ -485,14 +429,28 @@ function StayGiftFeed() {
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <path d={RECEIPT_WAVE} fill="#ffffff" />
+          <path d={receiptWave} fill="#ffffff" />
         </svg>
       </motion.div>
     </motion.div>
   );
 }
 
-/* ── Page ─────────────────────────────────────────────────────────── */
+/* â”€â”€ Screen 5: contact permission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+
+function ContactPermissionStep({
+  onAllow,
+  onMaybeLater,
+}: {
+  onAllow: () => void;
+  onMaybeLater: () => void;
+}) {
+  return (
+    <ContactPermissionScreen onAllow={onAllow} onMaybeLater={onMaybeLater} />
+  );
+}
+
+/* â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -591,6 +549,7 @@ export default function OnboardingPage() {
                   {index === 1 && <VillaStack />}
                   {index === 2 && <FoodFriendsStage />}
                   {index === 3 && <StayGiftFeed />}
+                  {index === 4 && <ContactPermissionStep onAllow={finish} onMaybeLater={skip} />}
                 </motion.div>
               </AnimatePresence>
             </motion.div>
@@ -705,3 +664,57 @@ export default function OnboardingPage() {
     </MotionConfig>
   );
 }
+
+/* â”€â”€ Headline: word-by-word mask reveal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+
+/* ── Headline: word-by-word mask reveal ───────────────────────────── */
+
+const wordContainerVariants: Variants = {
+  hidden: {},
+  show: (delay: number) => ({
+    transition: { staggerChildren: 0.06, delayChildren: delay },
+  }),
+};
+
+/* Each word sweeps in from the right, sharpening from light to deep navy. */
+const wordVariants: Variants = {
+  hidden: { x: 60, opacity: 0, color: "#d8c3b4", filter: "blur(4px)" },
+  show: {
+    x: 0,
+    opacity: 1,
+    color: "#0b1444",
+    filter: "blur(0px)",
+    transition: {
+      x: { duration: 0.85, ease: EASE_OUT },
+      opacity: { duration: 0.4, ease: EASE_OUT },
+      color: { duration: 1.05, ease: EASE_OUT },
+      filter: { duration: 0.55, ease: EASE_OUT },
+    },
+  },
+};
+
+function LuxuryHeadline({ text, delay = 0.16 }: { text: string; delay?: number }) {
+  const words = text.split(" ");
+  return (
+    <motion.h1
+      className="ob-headline"
+      aria-label={text}
+      custom={delay}
+      variants={wordContainerVariants}
+      initial="hidden"
+      animate="show"
+    >
+      {words.map((word, index) => (
+        <span key={`${word}-${index}`}>
+          <span className="ob-word-mask" aria-hidden="true">
+            <motion.span className="ob-word" variants={wordVariants}>
+              {word}
+            </motion.span>
+          </span>
+          {index < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </motion.h1>
+  );
+}
+

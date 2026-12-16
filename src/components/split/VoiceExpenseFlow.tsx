@@ -1037,6 +1037,28 @@ export default function VoiceExpenseFlow({
                         onChange={(event) => setLang(event.target.value)}
                       >
                         <option value="en-IN">English (India)</option>
+                        <option value="hi-IN">हिन्दी (Hindi)</option>
+                        <option value="bn-IN">বাংলা (Bengali)</option>
+                        <option value="te-IN">తెలుగు (Telugu)</option>
+                        <option value="mr-IN">मराठी (Marathi)</option>
+                        <option value="ta-IN">தமிழ் (Tamil)</option>
+                        <option value="ur-IN">اردو (Urdu)</option>
+                        <option value="gu-IN">ગુજરાતી (Gujarati)</option>
+                        <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+                        <option value="ml-IN">മലയാളം (Malayalam)</option>
+                        <option value="or-IN">ଓଡ଼ିଆ (Odia)</option>
+                        <option value="pa-IN">ਪੰਜਾਬੀ (Punjabi)</option>
+                        <option value="as-IN">অসমীয়া (Assamese)</option>
+                        <option value="mai-IN">मैथिली (Maithili)</option>
+                        <option value="sat-IN">ᱥᱟᱱᱛᱟᱲᱤ (Santali)</option>
+                        <option value="ks-IN">कॉशुर (Kashmiri)</option>
+                        <option value="ne-IN">नेपाली (Nepali)</option>
+                        <option value="kok-IN">कोंकणी (Konkani)</option>
+                        <option value="sd-IN">سنڌي (Sindhi)</option>
+                        <option value="doi-IN">डोगरी (Dogri)</option>
+                        <option value="mni-IN">মৈতৈলোন্ (Manipuri)</option>
+                        <option value="brx-IN">बोड़ो (Bodo)</option>
+                        <option value="sa-IN">संस्कृतम् (Sanskrit)</option>
                         <option value="en-US">English (US)</option>
                       </select>
                     </label>

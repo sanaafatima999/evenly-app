@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @config "../../tailwind.config.ts";
 
 :root {
@@ -159,7 +159,7 @@
     font-size: 15px;
   }
 
-  /* ─── Mobile splash / open screen ─────────────────────────── */
+  /* â”€â”€â”€ Mobile splash / open screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .splash-screen {
     position: fixed;
     inset: 0;
@@ -226,7 +226,7 @@
     }
   }
 
-  /* ─── Mobile app screen shell (login / signup) ────────────── */
+  /* â”€â”€â”€ Mobile app screen shell (login / signup) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .app-screen {
     min-height: 100dvh;
     display: flex;
@@ -317,10 +317,10 @@
     background: #f4faf8;
   }
 
-  /* ──────────────────────────────────────────────────────────────────
+  /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
      Onboarding carousel (4 swipeable screens + PWA install button)
-     Palette: cream #f6ede4 → #f3e3d8, navy #0b1444, red-orange #d94326
-     ────────────────────────────────────────────────────────────────── */
+     Palette: cream #f6ede4 â†’ #f3e3d8, navy #0b1444, red-orange #d94326
+     â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
   .ob-screen {
     position: relative;
@@ -637,7 +637,7 @@
     box-shadow: 0 20px 32px -14px rgba(217, 48, 37, 0.75);
   }
 
-  /* ── Luxury ambient layer: drifting orbs + gold dust ────────────── */
+  /* â”€â”€ Luxury ambient layer: drifting orbs + gold dust â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .ob-ambient {
     position: absolute;
     inset: 0;
@@ -712,7 +712,7 @@
     }
   }
 
-  /* Headline: words sweep in from the right, light → dark */
+  /* Headline: words sweep in from the right, light â†’ dark */
   .ob-word-mask {
     display: inline-block;
     vertical-align: bottom;
@@ -724,7 +724,7 @@
     will-change: transform, color, opacity, filter;
   }
 
-  /* ── Screen 1: endless image-only cards scrolling top → bottom ──── */
+  /* â”€â”€ Screen 1: endless image-only cards scrolling top â†’ bottom â”€â”€â”€â”€ */
   .ob-vflow {
     position: relative;
     width: 100%;
@@ -886,7 +886,7 @@
     display: block;
   }
 
-  /* ── Idle "jiggle" for artwork on screens 2–4 ───────────────────── */
+  /* â”€â”€ Idle "jiggle" for artwork on screens 2â€“4 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   @keyframes ob-jiggle-a {
     0%,
     100% {
@@ -933,7 +933,7 @@
     }
   }
 
-  /* ── Screen 2: depth stack + villa card ─────────────────────────── */
+  /* â”€â”€ Screen 2: depth stack + villa card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .ob-villa-stack {
     position: relative;
     width: 100%;
@@ -1100,7 +1100,7 @@
     white-space: nowrap;
   }
 
-  /* ── Screen 3: food with friends + splitting the bill ───────────── */
+  /* â”€â”€ Screen 3: food with friends + splitting the bill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .ob-food-stage {
     position: relative;
     width: 100%;
@@ -1391,7 +1391,7 @@
     will-change: transform;
   }
 
-  /* ── Screen 4: chat feed + receipt card ─────────────────────────── */
+  /* â”€â”€ Screen 4: chat feed + receipt card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .ob-feed {
     width: 100%;
     max-width: 332px;
@@ -1517,7 +1517,7 @@
     margin-top: -1px;
   }
 
-  /* ── PWA install fallback modal ─────────────────────────────────── */
+  /* â”€â”€ PWA install fallback modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .ob-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -1646,9 +1646,9 @@
     cursor: pointer;
   }
 
-  /* ──────────────────────────────────────────────────────────────────
+  /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
      Home / split page
-     ────────────────────────────────────────────────────────────────── */
+     â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .home-screen {
     position: relative;
     min-height: 100dvh;
@@ -1676,7 +1676,7 @@
   }
 
   /* Aeroplane that flies once across the viewport on page mount. Fixed to the
-     viewport (not the tall page) so it is always visible bottom → top. */
+     viewport (not the tall page) so it is always visible bottom â†’ top. */
   .home-airplane {
     position: fixed;
     left: 50%;
@@ -1688,9 +1688,9 @@
     filter: drop-shadow(0 10px 12px rgba(11, 20, 68, 0.22));
     will-change: transform;
   }
-  .home-airplane-emoji {
+   .home-airplane-emoji {
     display: block;
-    font-size: 54px;
+    font-size: min(38vmin, 260px);
     line-height: 1;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -4950,7 +4950,7 @@
     position: relative;
   }
   .voice-examples li::before {
-    content: "“";
+    content: "â€œ";
     position: absolute;
     left: 0;
     color: #d94326;
@@ -5206,9 +5206,9 @@
   }
 }
 
-/* ──────────────────────────────────────────────────────────────────────
-   Profile — warm cream UI matching the Home screen
-   ────────────────────────────────────────────────────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Profile â€” warm cream UI matching the Home screen
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @layer components {
   .profile-inner {
     position: relative;
@@ -5493,4 +5493,108 @@
     outline: 2px solid rgba(217, 67, 38, 0.55);
     outline-offset: 2px;
   }
+}
+
+/* Contact permission (onboarding) */
+.contact-permission-screen { display:flex; align-items:center; justify-content:center; min-height:52vh; padding:24px 16px; }
+.contact-permission-content { width:100%; max-width:420px; background: rgba(255,251,247,0.92); border:1px solid rgba(26,18,8,0.08); border-radius:24px; padding:28px 22px; box-shadow:0 12px 40px rgba(26,18,8,0.06); text-align:center; }
+.contact-permission-title { font-family: var(--font-display, Georgia, serif); font-size:28px; line-height:1.15; color:#1a1208; margin:0 0 10px; }
+.contact-permission-desc { color:#5a4a3a; font-size:15px; line-height:1.6; margin:0 0 18px; }
+.contact-permission-actions { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+.contact-permission-btn { border:none; border-radius:999px; padding:14px 18px; font-size:15px; font-weight:600; cursor:pointer; transition:transform .12s ease, opacity .12s ease; }
+.contact-permission-btn:disabled { opacity:.6; cursor:default; }
+.contact-permission-btn.primary { background:#1a1208; color:#fffaf6; }
+.contact-permission-btn.secondary { background:transparent; color:#5a4a3a; border:1px solid rgba(26,18,8,0.14); }
+.contact-permission-status { margin:12px 0; padding:12px 14px; border-radius:14px; font-size:14px; }
+.contact-permission-status.success { background:#eef7f1; color:#1f5c3a; }
+.contact-permission-status.error { background:#fff1ef; color:#8a2f2a; }
+.contact-permission-status.loading { background:#fff8ef; color:#7a4a12; }
+.contact-permission-fallback, .contact-permission-privacy { margin-top:14px; font-size:12px; line-height:1.6; color:#7a6a5a; }
+.contact-permission-privacy { margin-top:18px; }
+
+/* Bill/utility row icons (replaces arrows) */
+.home-bill-icon { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; color:#D96C4A; flex:0 0 auto; }
+.home-bill:hover .home-bill-icon { color:#C4572F; }
+.bill-ico-accent { stroke:#F0A35A; }
+.home-bill:hover .bill-ico--pulse { animation: billPulse 1.4s ease-in-out infinite; }
+.home-bill:hover .bill-ico--float { animation: billFloat 1.6s ease-in-out infinite; }
+.home-bill:hover .bill-ico--slide { animation: billSlide 1.4s ease-in-out infinite; }
+.home-bill:hover .bill-ico--flicker { animation: billFlicker 1.1s ease-in-out infinite; transform-origin: 50% 80%; }
+.home-bill:hover .bill-ico--sparkle { animation: billSparkle 1.5s ease-in-out infinite; }
+@keyframes billPulse { 0%,100%{ transform:scale(1); opacity:1 } 50%{ transform:scale(1.12); opacity:.85 } }
+@keyframes billFloat { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-2px) } }
+@keyframes billSlide { 0%,100%{ transform:translateX(0) } 50%{ transform:translateX(2px) } }
+@keyframes billFlicker { 0%,100%{ transform:scale(1) rotate(0deg); opacity:1 } 50%{ transform:scale(1.08) rotate(-4deg); opacity:.9 } }
+@keyframes billSparkle { 0%,100%{ transform:scale(1) rotate(0deg) } 50%{ transform:scale(1.1) rotate(6deg) } }
+@media (prefers-reduced-motion: reduce) {
+  .home-bill:hover .bill-ico--pulse, .home-bill:hover .bill-ico--float, .home-bill:hover .bill-ico--slide,
+  .home-bill:hover .bill-ico--flicker, .home-bill:hover .bill-ico--sparkle { animation:none; }
+}
+
+
+/* Split booking hub */
+.split-hub { display:flex; flex-direction:column; gap:14px; margin:8px 0 18px; }
+.split-hub-section { background: rgba(255,251,247,0.88); border:1px solid rgba(26,18,8,0.08); border-radius:20px; padding:16px; }
+.split-hub-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.split-hub-pill { font-size:11px; font-weight:700; color:#1f5c3a; background:#eef7f1; padding:5px 10px; border-radius:999px; }
+.split-hub-grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+.split-hub-cat { border:1px solid rgba(26,18,8,0.08); background:#fffaf6; border-radius:16px; padding:10px 6px; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; }
+.split-hub-cat.is-active { background:#1a1208; color:#fffaf6; border-color:#1a1208; }
+.split-hub-cat-icon { font-size:18px; line-height:1; }
+.split-hub-cat-label { font-size:10px; font-weight:600; line-height:1.2; text-align:center; }
+.split-hub-search-label { display:block; font-size:11px; font-weight:700; color:#7a6a5a; text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px; }
+.split-hub-search { width:100%; border:1px solid rgba(26,18,8,0.1); background:#fff; border-radius:12px; padding:12px 14px; font-size:14px; color:#1a1208; outline:none; }
+.split-hub-search:focus { border-color:rgba(217,108,74,0.45); box-shadow:0 0 0 3px rgba(217,108,74,0.08); }
+.split-hub-subtitle { font-size:12px; font-weight:700; color:#7a6a5a; text-transform:uppercase; letter-spacing:.04em; margin:0 0 10px; }
+.split-hub-options { display:flex; flex-direction:column; gap:10px; }
+.split-hub-option { width:100%; text-align:left; border:1px solid rgba(26,18,8,0.08); background:#fffaf6; border-radius:16px; padding:14px; cursor:pointer; }
+.split-hub-option.is-selected { border-color:#d96c4a; box-shadow:0 0 0 2px rgba(217,108,74,0.12); background:#fff7f3; }
+.split-hub-option-top { display:flex; justify-content:space-between; gap:12px; }
+.split-hub-option-provider { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:#1a1208; font-size:14px; }
+.split-hub-code { font-size:10px; background:#f3ebe4; color:#6b5a4a; padding:2px 6px; border-radius:6px; }
+.split-hub-badge { font-size:10px; font-weight:700; background:#fff1d6; color:#8a5a12; padding:3px 8px; border-radius:999px; }
+.split-hub-option-title { margin:6px 0 2px; font-size:13px; font-weight:600; color:#2a1d12; }
+.split-hub-option-sub { margin:0; font-size:12px; color:#7a6a5a; line-height:1.45; }
+.split-hub-price { text-align:right; flex:0 0 auto; }
+.split-hub-price-main { margin:0; font-size:15px; font-weight:700; color:#1a1208; }
+.split-hub-price-sub { margin:2px 0 0; font-size:11px; color:#7a6a5a; }
+.split-hub-people { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.split-hub-people-title { margin:0; font-size:14px; font-weight:700; color:#1a1208; }
+.split-hub-people-sub { margin:4px 0 0; font-size:12px; color:#7a6a5a; }
+.split-hub-stepper { display:flex; align-items:center; gap:10px; }
+.split-hub-stepper-btn { width:34px; height:34px; border-radius:999px; border:1px solid rgba(26,18,8,0.16); background:#fff; color:#1a1208; font-size:18px; cursor:pointer; }
+.split-hub-stepper-btn.is-plus { background:#1a1208; color:#fffaf6; border-color:#1a1208; }
+.split-hub-stepper-val { min-width:20px; text-align:center; font-weight:700; color:#1a1208; }
+.split-hub-coupons { background:#f7fbf8; border-color:#d7eadf; }
+.split-hub-coupons-title { margin:0 0 10px; font-size:12px; font-weight:700; color:#2f6a4f; text-transform:uppercase; letter-spacing:.04em; }
+.split-hub-coupon-list { display:flex; flex-direction:column; gap:8px; }
+.split-hub-coupon { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border-radius:14px; padding:10px 12px; }
+.split-hub-coupon-code { margin:0; font-size:12px; font-weight:700; color:#1a1208; }
+.split-hub-coupon-label { margin:3px 0 0; font-size:12px; color:#6b5a4a; }
+.split-hub-coupon-warn { margin:4px 0 0; font-size:11px; color:#9a5a1a; }
+.split-hub-apply { border:none; background:#1a1208; color:#fffaf6; font-size:12px; font-weight:700; padding:8px 12px; border-radius:10px; cursor:pointer; white-space:nowrap; }
+.split-hub-apply:disabled { background:#eee7e1; color:#8a7a6a; cursor:default; }
+.split-hub-apply.is-applied { background:#e8f3ec; color:#2f6a4f; }
+.split-hub-summary { background:#1a1208; color:#fffaf6; border-color:#1a1208; }
+.split-hub-summary-row { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#f3e7dc; margin-bottom:6px; }
+.split-hub-summary-row.is-save { color:#f2c98a; font-weight:600; }
+.split-hub-summary-main { display:flex; justify-content:space-between; align-items:end; gap:12px; margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,250,246,0.18); }
+.split-hub-summary-each { margin:0; font-size:12px; color:#e7d8ca; }
+.split-hub-summary-amount { margin:4px 0 0; font-size:28px; font-weight:800; color:#fffaf6; }
+.split-hub-cta { border:none; background:#fffaf6; color:#1a1208; font-size:13px; font-weight:800; padding:12px 14px; border-radius:14px; cursor:pointer; }
+@media (max-width: 420px) { .split-hub-grid { grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; } .split-hub-cat { padding:8px 4px; } .split-hub-option-top { flex-direction:column; } .split-hub-price { text-align:left; } .split-hub-summary-main { flex-direction:column; align-items:stretch; } }
+
+/* Animated utility icon pill layout */
+.home-bill--with-icon { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.home-bill-left { display:flex; align-items:center; gap:12px; min-width:0; }
+.home-bill-icon-wrap { width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border-radius:12px; background: rgba(255,247,242,0.9); border:1px solid rgba(217,108,74,0.10); flex:0 0 auto; transition: transform .22s ease, box-shadow .22s ease; }
+.home-bill--with-icon:hover .home-bill-icon-wrap,
+.home-bill--with-icon:focus-visible .home-bill-icon-wrap { transform: scale(1.1); box-shadow: 0 6px 14px rgba(217,108,74,0.10); }
+.home-bill--with-icon .home-bill-label { text-align:left; }
+.home-bill--with-icon .home-bill-arrow { color:#D96C4A; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }
+.home-bill--with-icon:hover .home-bill-arrow { transform: translateX(2px); transition: transform .2s ease; }
+.util-anim-icon { display:block; }
+@media (prefers-reduced-motion: reduce) {
+  .home-bill-icon-wrap, .home-bill--with-icon:hover .home-bill-icon-wrap, .home-bill--with-icon:focus-visible .home-bill-icon-wrap { transition:none; transform:none; }
+  .util-anim-icon * { animation: none !important; }
 }

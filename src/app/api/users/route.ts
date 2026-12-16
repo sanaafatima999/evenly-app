@@ -27,6 +27,32 @@ export async function GET() {
   return jsonOk(data);
 }
 
+// DELETE /api/users — delete the signed-in user's account (profile + auth user)
+export async function DELETE() {
+  const auth = await getAuthUser();
+  if (auth.error) return auth.error;
+  if (!isSupabaseAdminConfigured()) return notConfigured();
+
+  const db = getAdminClient();
+  const userId = auth.user.id;
+
+  // Best-effort cleanup of app data; ignore missing tables/rows.
+  const tables = ["contacts", "notifications", "settlements", "expenses", "group_members", "groups"];
+  for (const table of tables) {
+    try {
+      await db.from(table).delete().or(`owner_id.eq.${userId},user_id.eq.${userId},payer_id.eq.${userId},payee_id.eq.${userId}`);
+    } catch {
+      // ignore
+    }
+  }
+  await db.from("profiles").delete().eq("id", userId);
+
+  const { error } = await db.auth.admin.deleteUser(userId);
+  if (error) return jsonError(error.message, 500, "delete_failed");
+
+  return jsonOk({ deleted: true });
+}
+
 // POST /api/users — update the signed-in user's profile
 export async function POST(request: Request) {
   const auth = await getAuthUser();

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { getBrowserClient } from "~/lib/supabase/client";
+import { getFirebaseAuth, isFirebaseConfigured } from "~/lib/firebase/client";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -26,6 +28,34 @@ export default function SignInPage() {
 
     try {
       setSubmitting(true);
+
+      if (isFirebaseConfigured()) {
+        const cred = await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
+        const firebaseUser = cred.user;
+        const localPart = (firebaseUser.email || email.trim()).split("@")[0].replace(/[._-]/g, " ");
+        const words = (firebaseUser.displayName || localPart).split(/\s+/).filter(Boolean);
+        const initials = words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
+        if (typeof window !== "undefined") {
+          localStorage.setItem("evenly-initials", initials || "AK");
+          localStorage.setItem("evenly-email", firebaseUser.email || email.trim());
+          localStorage.setItem("evenly-name", words[0] ?? "");
+          localStorage.setItem("evenly-auth-provider", "firebase");
+        }
+        try {
+          const idToken = await firebaseUser.getIdToken();
+          await fetch("/api/auth/firebase-sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken, fullName: firebaseUser.displayName || words.join(" ") || undefined, phone: typeof window !== "undefined" ? (localStorage.getItem("evenly-phone") || undefined) : undefined }),
+          });
+        } catch {
+          // non-blocking: auth succeeded; DB sync can be retried later
+        }
+        setSuccess("You're signed in.");
+        router.push("/onboarding");
+        return;
+      }
+
       const supabase = getBrowserClient();
       const { data, error: authError } = await supabase.auth.signInWithPassword(
         { email: email.trim(), password },
@@ -37,7 +67,6 @@ export default function SignInPage() {
         return;
       }
 
-      // Prefer the stored profile name; fall back to the email local part.
       const metaName =
         (data.user?.user_metadata?.full_name as string | undefined) ?? "";
       const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
@@ -51,160 +80,85 @@ export default function SignInPage() {
         localStorage.setItem("evenly-initials", initials || "AK");
         localStorage.setItem("evenly-email", email.trim());
         localStorage.setItem("evenly-name", words[0] ?? "");
+        localStorage.setItem("evenly-auth-provider", "supabase");
       }
 
       setSuccess("You're signed in.");
       router.push("/onboarding");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.",
-      );
+      setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
+    } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="app-screen">
-      <div className="app-container">
-        {/* Top bar: back to splash + small wordmark */}
-        <div className="app-topbar">
-          <Link href="/" className="back-button" aria-label="Back to splash">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </Link>
-          <span className="wordmark text-[22px]">evenly</span>
-          <span className="w-10" aria-hidden="true" />
-        </div>
+    <div className="auth-screen">
+      <div className="auth-ambient" aria-hidden="true">
+        <span className="auth-orb auth-orb--one" />
+        <span className="auth-orb auth-orb--two" />
+      </div>
 
-        {/* Heading */}
-        <div className="pt-8">
-          <h1 className="app-heading">
-            Welcome back
-            <span style={{ color: "#178a6c" }}>.</span>
-          </h1>
-          <p className="app-subtext">
-            Sign in to see your groups, shared expenses, and who owes whom.
-          </p>
-        </div>
+      <div className="auth-inner">
+        <header className="auth-header">
+          <span className="wordmark auth-brand">evenly</span>
+        </header>
 
-        {/* Login form */}
-        <form onSubmit={handleSubmit} noValidate className="mt-8">
-          <div>
-            <label htmlFor="email" className="form-label">
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field"
-              required
-            />
-          </div>
+        <main className="auth-body">
+          <h1 className="auth-title">Sign in</h1>
+          <p className="auth-subtitle">Welcome back. Pick up right where you left off.</p>
 
-          <div className="app-field">
-            <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="password" className="form-label !mb-0">
-                Password
-              </label>
-              <button
-                type="button"
-                className="app-link text-[13px]"
-                style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
-              >
-                Forgot password?
-              </button>
-            </div>
-            <div className="password-wrap">
+          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+            <label className="auth-field">
+              <span className="auth-label">Email</span>
               <input
-                id="password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-field password-input"
+                className="auth-input"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
                 required
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="password-toggle"
-              >
-                {showPassword ? (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5 20 1 12 1 12a21.8 21.8 0 0 1 5.06-5.94" />
-                    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
-                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
-                    <path d="M1 1l22 22" />
-                  </svg>
-                ) : (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
+            </label>
 
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 rounded-xl px-4 py-3 text-sm"
-              style={{ background: "#fdecec", color: "#b42318" }}
-            >
-              {error}
-            </p>
-          )}
+            <label className="auth-field">
+              <span className="auth-label">Password</span>
+              <div className="auth-password">
+                <input
+                  className="auth-input"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="auth-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
 
-          {success && (
-            <p
-              role="status"
-              className="mt-4 rounded-xl px-4 py-3 text-sm"
-              style={{ background: "#e6f5f0", color: "#0f6b52" }}
-            >
-              {success}
-            </p>
-          )}
+            {error ? <p className="auth-note auth-note--error" role="alert">{error}</p> : null}
+            {success ? <p className="auth-note auth-note--success" role="status">{success}</p> : null}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="btn-primary w-full"
-            style={{ opacity: submitting ? 0.7 : 1, marginTop: "48px" }}
-          >
-            {submitting ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+            <button type="submit" className="auth-submit" disabled={submitting}>
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
 
-        <div className="app-divider">or</div>
-
-        <Link href="/signup" className="btn-secondary w-full">
-          Create a new account
-        </Link>
-
-        <p className="mt-6 text-center text-sm text-[#5b726b]">
-          New to Evenly?{" "}
-          <Link href="/signup" className="app-link">
-            Sign up free
-          </Link>
-        </p>
-
-        {/* Footer */}
-        <div className="mt-auto pb-8 pt-10 text-center text-xs text-[#8aa39c]">
-          Shared expenses, settled fairly.
-        </div>
+          <p className="auth-alt">
+            Don&apos;t have an account?{" "}
+            <Link className="auth-alt-link" href="/signup">Sign up</Link>
+          </p>
+        </main>
       </div>
     </div>
   );

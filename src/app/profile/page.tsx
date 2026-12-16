@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { deleteUser, signOut as firebaseSignOut } from "firebase/auth";
+import { getBrowserClient } from "~/lib/supabase/client";
+import { getFirebaseAuth, isFirebaseConfigured } from "~/lib/firebase/client";
+import { authFetch } from "~/lib/firebase/auth-fetch";
 import ProfileShell from "~/components/profile/ProfileShell";
 
 type Note = { tone: "ok" | "error" | "info"; text: string };
@@ -20,6 +25,19 @@ const MENU = [
       <>
         <rect x="2.5" y="5" width="19" height="14" rx="3" />
         <path d="M2.5 10h19" />
+      </>
+    ),
+  },
+  {
+    href: "/profile/contacts",
+    label: "Friends & contacts",
+    hint: "Sync contacts and find friends on Evenly",
+    icon: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
   },
@@ -90,6 +108,7 @@ function initialsFromName(name: string): string {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [backendReady, setBackendReady] = useState(false);
@@ -131,6 +150,113 @@ export default function ProfilePage() {
 
   const displayName = name.trim();
   const initials = displayName ? initialsFromName(displayName) : "Y";
+
+  const [accountBusy, setAccountBusy] = useState<"logout" | "delete" | null>(null);
+  const [deleteStep, setDeleteStep] = useState<"idle" | "confirm" | "phone" | "otp">("idle");
+  const [deletePhone, setDeletePhone] = useState("");
+  const [deleteOtp, setDeleteOtp] = useState("");
+  const [deleteMsg, setDeleteMsg] = useState<{ tone: "error" | "info" | "ok"; text: string } | null>(null);
+
+  const handleLogout = async () => {
+    setAccountBusy("logout");
+    setProfileNote(null);
+    try {
+      if (isFirebaseConfigured()) {
+        await firebaseSignOut(getFirebaseAuth());
+      } else {
+        const supabase = getBrowserClient();
+        await supabase.auth.signOut();
+      }
+    } catch {
+      // still clear local session state
+    } finally {
+      try {
+        localStorage.removeItem("evenly-name");
+        localStorage.removeItem("evenly-phone");
+        localStorage.removeItem("evenly-email");
+        localStorage.removeItem("evenly-initials");
+        localStorage.removeItem("evenly-auth-provider");
+      } catch {}
+      setAccountBusy(null);
+      router.push("/signin");
+      router.refresh();
+    }
+  };
+
+  const startDeleteAccount = () => {
+    setDeleteMsg(null);
+    setDeleteOtp("");
+    setDeletePhone(phone || (typeof window !== "undefined" ? (localStorage.getItem("evenly-phone") ?? "") : ""));
+    setDeleteStep("confirm");
+  };
+
+  const requestDeleteOtp = async () => {
+    const p = deletePhone.trim();
+    if (!p) { setDeleteMsg({ tone: "error", text: "Enter your phone number." }); return; }
+    setAccountBusy("delete");
+    setDeleteMsg(null);
+    try {
+      const res = await fetch("/api/otp/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: p }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(payload?.error?.message ?? "Could not send OTP.");
+      setDeleteStep("otp");
+      setDeleteMsg({ tone: "info", text: "OTP sent to your phone number. Enter it to confirm deletion." });
+    } catch (err) {
+      setDeleteMsg({ tone: "error", text: err instanceof Error ? err.message : "Could not send OTP." });
+    } finally {
+      setAccountBusy(null);
+    }
+  };
+
+  const confirmDeleteAccount = async () => {
+    const p = deletePhone.trim();
+    const code = deleteOtp.trim();
+    if (!p || !code) { setDeleteMsg({ tone: "error", text: "Enter your phone number and OTP." }); return; }
+    setAccountBusy("delete");
+    setDeleteMsg(null);
+    try {
+      const v = await fetch("/api/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: p, code }),
+      });
+      const vPayload = await v.json().catch(() => null);
+      if (!v.ok) throw new Error(vPayload?.error?.message ?? "Invalid OTP.");
+
+      if (isFirebaseConfigured()) {
+        // Best-effort server cleanup; may fail if backend expects Supabase auth.
+        try { await authFetch("/api/users", { method: "DELETE" }); } catch {}
+        const user = getFirebaseAuth().currentUser;
+        if (user) {
+          await deleteUser(user);
+        }
+      } else {
+        const res = await authFetch("/api/users", { method: "DELETE" });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(payload?.error?.message ?? "Could not delete account.");
+        try { const supabase = getBrowserClient(); await supabase.auth.signOut(); } catch {}
+      }
+
+      try { localStorage.clear(); } catch {}
+      router.push("/signup");
+      router.refresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not delete account.";
+      const needsRecentLogin = /requires-recent-login/i.test(msg);
+      setDeleteMsg({
+        tone: "error",
+        text: needsRecentLogin
+          ? "For security, please sign in again and then delete your account."
+          : msg,
+      });
+    } finally {
+      setAccountBusy(null);
+    }
+  };
 
   const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -315,6 +441,88 @@ export default function ProfilePage() {
           </Link>
         ))}
       </nav>
+
+      <section className="profile-card" aria-label="Account actions" style={{ marginTop: 16 }}>
+        <div className="profile-card-head">
+          <div>
+            <p className="profile-eyebrow">Account</p>
+            <h2 className="profile-card-title">Sign out or delete account</h2>
+            <p className="profile-card-copy">You can sign out on this device, or permanently delete your Evenly account.</p>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+          <button
+            type="button"
+            className="profile-save-btn"
+            onClick={() => void handleLogout()}
+            disabled={accountBusy !== null}
+            style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.16)" }}
+          >
+            {accountBusy === "logout" ? "Signing out..." : "Log out"}
+          </button>
+          <button
+            type="button"
+            className="profile-save-btn"
+            onClick={startDeleteAccount}
+            disabled={accountBusy !== null}
+            style={{ background: "#fff1ef", color: "#8a2f2a", border: "1px solid rgba(138,47,42,0.2)" }}
+          >
+            Delete account
+          </button>
+        </div>
+
+        {deleteStep !== "idle" && (
+          <div style={{ marginTop: 16, padding: 16, borderRadius: 16, border: "1px solid rgba(138,47,42,0.18)", background: "#fffaf8" }}>
+            {deleteStep === "confirm" && (
+              <>
+                <p style={{ margin: 0, color: "#1a1208", fontWeight: 600 }}>Are you sure you want to delete this account?</p>
+                <p style={{ margin: "6px 0 12px", color: "#6b5a4a", fontSize: 14 }}>This will permanently delete your account and data.</p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button type="button" className="profile-save-btn" onClick={() => setDeleteStep("phone")} style={{ background: "#8a2f2a", color: "#fff" }}>Yes</button>
+                  <button type="button" className="profile-save-btn" onClick={() => { setDeleteStep("idle"); setDeleteMsg(null); }} style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.16)" }}>No</button>
+                </div>
+              </>
+            )}
+
+            {(deleteStep === "phone" || deleteStep === "otp") && (
+              <>
+                <p style={{ margin: 0, color: "#1a1208", fontWeight: 600 }}>Confirm with phone OTP</p>
+                <p style={{ margin: "6px 0 12px", color: "#6b5a4a", fontSize: 14 }}>We&apos;ll send an OTP to your phone number to confirm account deletion.</p>
+                <label className="profile-field">
+                  <span className="profile-label">Phone number</span>
+                  <input className="profile-input" type="tel" value={deletePhone} onChange={(e) => setDeletePhone(e.target.value)} placeholder="+91 98765 43210" />
+                </label>
+                {deleteStep === "otp" && (
+                  <label className="profile-field" style={{ marginTop: 10 }}>
+                    <span className="profile-label">OTP code</span>
+                    <input className="profile-input" type="text" inputMode="numeric" value={deleteOtp} onChange={(e) => setDeleteOtp(e.target.value)} placeholder="Enter OTP" />
+                  </label>
+                )}
+                <div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                  {deleteStep === "phone" ? (
+                    <button type="button" className="profile-save-btn" onClick={() => void requestDeleteOtp()} disabled={accountBusy !== null}>
+                      {accountBusy === "delete" ? "Sending..." : "Send OTP"}
+                    </button>
+                  ) : (
+                    <button type="button" className="profile-save-btn" onClick={() => void confirmDeleteAccount()} disabled={accountBusy !== null} style={{ background: "#8a2f2a", color: "#fff" }}>
+                      {accountBusy === "delete" ? "Deleting..." : "Verify OTP & delete account"}
+                    </button>
+                  )}
+                  <button type="button" className="profile-save-btn" onClick={() => { setDeleteStep("idle"); setDeleteMsg(null); setDeleteOtp(""); }} disabled={accountBusy !== null} style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.16)" }}>
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+
+            {deleteMsg && (
+              <p className={`profile-note is-${deleteMsg.tone}`} role={deleteMsg.tone === "error" ? "alert" : "status"} style={{ marginTop: 10 }}>
+                {deleteMsg.text}
+              </p>
+            )}
+          </div>
+        )}
+      </section>
     </ProfileShell>
   );
 }
