@@ -45,7 +45,7 @@ export default function SignInPage() {
       localStorage.setItem("evenly-name", words[0] ?? "");
       if (user.phone) localStorage.setItem("evenly-phone", user.phone);
 
-      router.push("/home");
+      router.push("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
     } finally {
