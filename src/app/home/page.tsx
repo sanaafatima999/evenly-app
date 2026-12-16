@@ -2472,9 +2472,14 @@ export default function HomePage() {
                     ))}
                   </div>
                   <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.4 }}>If an app doesn’t open, use “Other UPI app” or open your UPI app manually.</p>
-                  <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid via UPI app" } : x)); pushNotification("Marked as paid", `${payNowSplit.title} marked as paid.`); showToast("Marked as paid."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
-                    I paid in UPI app
-                  </button>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid via UPI app" } : x)); pushNotification("Marked as paid", `${payNowSplit.title} marked as paid via UPI.`); showToast("Marked as paid."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
+                      Paid via UPI
+                    </button>
+                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid cash" } : x)); pushNotification("Marked as paid", `${payNowSplit.title} marked as paid in cash.`); showToast("Marked as paid in cash."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
+                      Already paid cash
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             </motion.div>

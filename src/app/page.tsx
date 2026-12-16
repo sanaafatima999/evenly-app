@@ -2,45 +2,21 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getFirebaseAuth } from "~/lib/firebase/client";
-import { onAuthStateChanged } from "firebase/auth";
-import { getBrowserClient } from "~/lib/supabase/client";
 
 export default function SplashPage() {
   const router = useRouter();
 
   useEffect(() => {
-    let done = false;
-    const go = (path: string) => {
-      if (done) return;
-      done = true;
-      router.replace(path);
-    };
-
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
       try {
-        const fb = getFirebaseAuth();
-        if (fb) {
-          const unsub = onAuthStateChanged(fb, (user) => {
-            unsub();
-            go(user ? "/home" : "/signin");
-          });
-          // fallback in case auth callback is slow
-          setTimeout(() => go("/signin"), 2500);
-          return;
-        }
-      } catch {}
-
-      try {
-        const supabase = getBrowserClient();
-        const { data } = await supabase.auth.getSession();
-        go(data.session ? "/home" : "/signin");
+        const raw = localStorage.getItem("evenly-session");
+        const session = raw ? JSON.parse(raw) : null;
+        router.replace(session?.email ? "/home" : "/signin");
       } catch {
-        go("/signin");
+        router.replace("/signin");
       }
     }, 900);
-
-    return () => { done = true; clearTimeout(timer); };
+    return () => clearTimeout(timer);
   }, [router]);
 
   return (

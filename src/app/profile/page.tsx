@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { deleteUser, signOut as firebaseSignOut } from "firebase/auth";
-import { getBrowserClient } from "~/lib/supabase/client";
-import { getFirebaseAuth, isFirebaseConfigured } from "~/lib/firebase/client";
-import { authFetch } from "~/lib/firebase/auth-fetch";
+
 import ProfileShell from "~/components/profile/ProfileShell";
 
 type Note = { tone: "ok" | "error" | "info"; text: string };
@@ -161,26 +158,16 @@ export default function ProfilePage() {
     setAccountBusy("logout");
     setProfileNote(null);
     try {
-      if (isFirebaseConfigured()) {
-        await firebaseSignOut(getFirebaseAuth());
-      } else {
-        const supabase = getBrowserClient();
-        await supabase.auth.signOut();
-      }
-    } catch {
-      // still clear local session state
-    } finally {
-      try {
-        localStorage.removeItem("evenly-name");
-        localStorage.removeItem("evenly-phone");
-        localStorage.removeItem("evenly-email");
-        localStorage.removeItem("evenly-initials");
-        localStorage.removeItem("evenly-auth-provider");
-      } catch {}
-      setAccountBusy(null);
-      router.push("/signin");
-      router.refresh();
-    }
+      localStorage.removeItem("evenly-session");
+      localStorage.removeItem("evenly-name");
+      localStorage.removeItem("evenly-phone");
+      localStorage.removeItem("evenly-email");
+      localStorage.removeItem("evenly-initials");
+      localStorage.removeItem("evenly-auth-provider");
+    } catch {}
+    setAccountBusy(null);
+    router.push("/signin");
+    router.refresh();
   };
 
   const startDeleteAccount = () => {
@@ -193,23 +180,10 @@ export default function ProfilePage() {
   const requestDeleteOtp = async () => {
     const p = deletePhone.trim();
     if (!p) { setDeleteMsg({ tone: "error", text: "Enter your phone number." }); return; }
-    setAccountBusy("delete");
-    setDeleteMsg(null);
-    try {
-      const res = await fetch("/api/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: p }),
-      });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(payload?.error?.message ?? "Could not send OTP.");
-      setDeleteStep("otp");
-      setDeleteMsg({ tone: "info", text: "OTP sent to your phone number. Enter it to confirm deletion." });
-    } catch (err) {
-      setDeleteMsg({ tone: "error", text: err instanceof Error ? err.message : "Could not send OTP." });
-    } finally {
-      setAccountBusy(null);
-    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    try { sessionStorage.setItem("evenly-delete-otp", code); sessionStorage.setItem("evenly-delete-phone", p); } catch {}
+    setDeleteStep("otp");
+    setDeleteMsg({ tone: "info", text: `OTP (demo): ${code}. Enter it to confirm deletion.` });
   };
 
   const confirmDeleteAccount = async () => {
@@ -219,40 +193,14 @@ export default function ProfilePage() {
     setAccountBusy("delete");
     setDeleteMsg(null);
     try {
-      const v = await fetch("/api/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: p, code }),
-      });
-      const vPayload = await v.json().catch(() => null);
-      if (!v.ok) throw new Error(vPayload?.error?.message ?? "Invalid OTP.");
-
-      if (isFirebaseConfigured()) {
-        // Best-effort server cleanup; may fail if backend expects Supabase auth.
-        try { await authFetch("/api/users", { method: "DELETE" }); } catch {}
-        const user = getFirebaseAuth().currentUser;
-        if (user) {
-          await deleteUser(user);
-        }
-      } else {
-        const res = await authFetch("/api/users", { method: "DELETE" });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(payload?.error?.message ?? "Could not delete account.");
-        try { const supabase = getBrowserClient(); await supabase.auth.signOut(); } catch {}
-      }
-
-      try { localStorage.clear(); } catch {}
+      const savedCode = sessionStorage.getItem("evenly-delete-otp");
+      const savedPhone = sessionStorage.getItem("evenly-delete-phone");
+      if (savedPhone !== p || savedCode !== code) throw new Error("Invalid OTP.");
+      try { localStorage.clear(); sessionStorage.clear(); } catch {}
       router.push("/signup");
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not delete account.";
-      const needsRecentLogin = /requires-recent-login/i.test(msg);
-      setDeleteMsg({
-        tone: "error",
-        text: needsRecentLogin
-          ? "For security, please sign in again and then delete your account."
-          : msg,
-      });
+      setDeleteMsg({ tone: "error", text: err instanceof Error ? err.message : "Could not delete account." });
     } finally {
       setAccountBusy(null);
     }
