@@ -46,7 +46,7 @@ export default function SignUpPage() {
       localStorage.setItem("evenly-email", user.email);
       localStorage.setItem("evenly-name", words[0] ?? "");
       localStorage.setItem("evenly-phone", user.phone || "");
-      router.push("/onboarding");
+      router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {

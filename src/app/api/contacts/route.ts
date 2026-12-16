@@ -14,7 +14,7 @@ import { hashPhone, last4, normalizePhone } from "~/lib/contacts";
 export async function GET() {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) return jsonOk([]);
 
   const db = getAdminClient();
   const { data, error } = await db
@@ -36,7 +36,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) return jsonOk({ synced: 0, localOnly: true });
 
   if (!process.env.CONTACT_HASH_SECRET) {
     return jsonError(

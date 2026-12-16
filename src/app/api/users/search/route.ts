@@ -14,7 +14,7 @@ import { isSupabaseAdminConfigured } from "~/lib/supabase/config";
 export async function GET(request: Request) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) return jsonOk([]);
 
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) return jsonOk([]);

@@ -515,11 +515,11 @@ export default function OnboardingPage() {
   }, []);
 
   const skip = useCallback(() => {
-    router.push("/home");
+    router.replace("/home");
   }, [router]);
 
   const finish = useCallback(() => {
-    router.push("/home");
+    router.replace("/home");
   }, [router]);
 
   useEffect(() => {

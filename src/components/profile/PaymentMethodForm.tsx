@@ -11,7 +11,7 @@ interface UserProfile {
   upi_vpa?: string | null;
 }
 
-/** Real UPI ID editor backed by /api/users. */
+/** UPI ID editor. Saves locally and syncs to backend when available. */
 export default function PaymentMethodForm() {
   const [upiVpa, setUpiVpa] = useState("");
   const [backendReady, setBackendReady] = useState(false);
@@ -21,6 +21,9 @@ export default function PaymentMethodForm() {
 
   useEffect(() => {
     let cancelled = false;
+    const localUpi = localStorage.getItem("evenly-upi") ?? "";
+    if (localUpi) setUpiVpa(localUpi);
+
     fetch("/api/users", { cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
@@ -30,7 +33,10 @@ export default function PaymentMethodForm() {
       .then((profile) => {
         if (cancelled || !profile) return;
         setBackendReady(true);
-        setUpiVpa(profile.upi_vpa ?? "");
+        if (profile.upi_vpa) {
+          setUpiVpa(profile.upi_vpa);
+          localStorage.setItem("evenly-upi", profile.upi_vpa);
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -53,31 +59,47 @@ export default function PaymentMethodForm() {
       });
       return;
     }
-    if (!backendReady) {
-      setNote({
-        tone: "error",
-        text: "Sign in with the account backend connected to save a UPI ID.",
-      });
-      return;
-    }
 
     setSaving(true);
     setNote(null);
     try {
-      const response = await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ upiVpa: vpa }),
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(payload?.error?.message ?? "Could not save your UPI ID.");
+      localStorage.setItem("evenly-upi", vpa);
+
+      let synced = false;
+      if (backendReady) {
+        const response = await fetch("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ upiVpa: vpa }),
+        });
+        const payload = await response.json().catch(() => null);
+        if (response.ok) {
+          const profile = (payload?.data ?? null) as UserProfile | null;
+          if (profile?.upi_vpa) {
+            setUpiVpa(profile.upi_vpa);
+            localStorage.setItem("evenly-upi", profile.upi_vpa);
+          }
+          synced = true;
+        }
+      } else {
+        // Try once in case backend is reachable but profile wasn't loaded.
+        try {
+          const response = await fetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ upiVpa: vpa }),
+          });
+          if (response.ok) synced = true;
+        } catch {
+          // local-only is fine
+        }
       }
-      const profile = (payload?.data ?? null) as UserProfile | null;
-      if (profile?.upi_vpa) setUpiVpa(profile.upi_vpa);
+
       setNote({
         tone: "ok",
-        text: "UPI ID saved. Friends can use it to settle shared bills with you.",
+        text: synced
+          ? "UPI ID saved. Friends can use it to settle shared bills with you."
+          : "UPI ID saved on this device.",
       });
     } catch (err) {
       setNote({

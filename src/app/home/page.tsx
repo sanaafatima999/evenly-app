@@ -844,16 +844,9 @@ export default function HomePage() {
           <span className="home-orb home-orb--one" />
           <span className="home-orb home-orb--two" />
         </div>
-
-        <motion.div
-          className="home-airplane"
-          aria-hidden="true"
-          initial={{ y: "30vh", x: "-50%", rotate: -35 }}
-          animate={{ y: "-140vh", x: "-50%", rotate: -35 }}
-          transition={{ duration: 4.5, ease: "easeInOut" }}
-        >
+        <div className="home-airplane" aria-hidden="true">
           <span className="home-airplane-emoji">✈️</span>
-        </motion.div>
+        </div>
 
         <div className="home-inner">
           <header className="home-header">
@@ -1087,10 +1080,8 @@ export default function HomePage() {
                   </div>
 
                   <div className="home-cards" style={{ overflow: "hidden" }}>
-                    <motion.div
-                      style={{ display: "flex", gap: 10, width: "max-content", willChange: "transform" }}
-                      animate={{ x: [0, -260] }}
-                      transition={{ duration: 28, repeat: Infinity, repeatType: "mirror", ease: "linear" }}
+                    <div
+                      style={{ display: "flex", gap: 10, width: "max-content" }}
                     >
                       {SHOWCASE_CARDS.map(({ key, label, Art, tint }, index) => (
                         <motion.button
@@ -1118,7 +1109,7 @@ export default function HomePage() {
                           </span>
                         </motion.button>
                       ))}
-                    </motion.div>
+                    </div>
                   </div>
                 </section>
 

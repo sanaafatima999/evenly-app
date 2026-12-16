@@ -1736,22 +1736,29 @@
   .home-airplane {
     position: fixed;
     left: 50%;
-    bottom: 0;
+    bottom: -20vh;
     z-index: 55;
     pointer-events: none;
     user-select: none;
     color: #0b1444;
     filter: drop-shadow(0 10px 12px rgba(11, 20, 68, 0.22));
     will-change: transform;
+    animation: home-plane-fly 4.5s ease-in-out 0.2s 1 forwards;
   }
    .home-airplane-emoji {
     display: block;
-    font-size: min(28vmin, 180px);
+    font-size: min(20vmin, 120px);
     line-height: 1;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .home-airplane {
-      display: none;
+  @keyframes home-plane-fly {
+    0% {
+      transform: translateX(-50%) translateY(0) rotate(-35deg);
+      opacity: 0;
+    }
+    8% { opacity: 1; }
+    100% {
+      transform: translateX(-50%) translateY(-140vh) rotate(-35deg);
+      opacity: 1;
     }
   }
   .home-orb {
@@ -3796,7 +3803,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ob-vflow-track,
     .ob-villa-art svg,
     .ob-food-art svg,
     .ob-receipt-art svg,
@@ -3805,7 +3811,6 @@
     .ob-price-pill,
     .ob-split-badge,
     .ob-split-col--back strong,
-    .ob-spark,
     .home-scan-line {
       animation: none;
     }
@@ -3813,9 +3818,6 @@
     .ob-food-art svg,
     .ob-receipt-art svg {
       transform: none;
-    }
-    .ob-spark {
-      opacity: 0;
     }
     .home-scan-line {
       opacity: 0.7;

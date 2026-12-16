@@ -15,7 +15,7 @@ export async function POST(
 ) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) return jsonOk({ reminded: 0, localOnly: true });
 
   const { id } = await params;
   const detail = await loadBillDetail(id);

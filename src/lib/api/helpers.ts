@@ -125,14 +125,20 @@ export async function getAuthUser(): Promise<
     // fall through to Supabase auth
   }
 
-  if (!isSupabaseConfigured()) return { error: notConfigured() };
+  if (!isSupabaseConfigured()) {
+    // Frontend-only mode: allow local app usage without a backend session.
+    return { user: { id: "local-user", email: "local@evenly.app", user_metadata: { full_name: "You" } } as unknown as User };
+  }
   try {
     const supabase = await getServerClient();
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return { error: unauthorized() };
+    if (error || !data.user) {
+      // Frontend-only fallback when no Supabase session is present.
+      return { user: { id: "local-user", email: "local@evenly.app", user_metadata: { full_name: "You" } } as unknown as User };
+    }
     return { user: data.user };
   } catch {
-    return { error: notConfigured() };
+    return { user: { id: "local-user", email: "local@evenly.app", user_metadata: { full_name: "You" } } as unknown as User };
   }
 }
 

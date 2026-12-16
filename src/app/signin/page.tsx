@@ -52,7 +52,7 @@ export default function SignInPage() {
       localStorage.setItem("evenly-name", words[0] ?? "");
       if (currentUser.phone) localStorage.setItem("evenly-phone", currentUser.phone);
 
-      router.push("/onboarding");
+      router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
     } finally {

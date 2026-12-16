@@ -14,7 +14,9 @@ import { hashPhone, normalizePhone } from "~/lib/contacts";
 export async function GET() {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) {
+    return jsonOk({ id: auth.user.id, email: (auth.user as { email?: string }).email ?? null, full_name: "You", upi_vpa: null, phone: null });
+  }
 
   const db = getAdminClient();
   const { data, error } = await db
@@ -31,7 +33,7 @@ export async function GET() {
 export async function DELETE() {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) return jsonOk({ deleted: true, localOnly: true });
 
   const db = getAdminClient();
   const userId = auth.user.id;
@@ -57,7 +59,10 @@ export async function DELETE() {
 export async function POST(request: Request) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
+  if (!isSupabaseAdminConfigured()) {
+    const body = await readJson<Record<string, unknown>>(request);
+    return jsonOk({ id: auth.user.id, full_name: asString(body?.fullName ?? body?.full_name) ?? null, phone: asString(body?.phone) ?? null, upi_vpa: asString(body?.upiVpa ?? body?.upi_vpa) ?? null, localOnly: true });
+  }
 
   const body = await readJson<Record<string, unknown>>(request);
   if (!body) return jsonError("Invalid JSON body.");

@@ -16,7 +16,6 @@ function safeFilename(name: string): string {
 export async function POST(request: Request) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
-  if (!isSupabaseAdminConfigured()) return notConfigured();
 
   let form: FormData;
   try {
@@ -44,37 +43,56 @@ export async function POST(request: Request) {
     extracted = await extractBillFromImage(file, file.name || "bill.jpg");
   } catch (err) {
     if (err instanceof ConfigError) {
-      return jsonError(err.message, err.status, err.code);
+      // Fallback: allow manual entry when AI/OCR is not configured.
+      if (err.code === "not_configured" || err.status === 503) {
+        extracted = {
+          merchantName: null,
+          purchaseDate: new Date().toISOString().slice(0, 10),
+          currency: "INR",
+          subtotalMinor: null,
+          taxMinor: null,
+          tipMinor: null,
+          totalMinor: 0,
+          items: [],
+          rawText: "",
+          warnings: ["AI scan is not configured on the server. Enter the bill details manually."],
+        };
+      } else {
+        return jsonError(err.message, err.status, err.code);
+      }
+    } else {
+      return jsonError(
+        err instanceof Error ? err.message : "Could not read this bill.",
+        422,
+        "ocr_failed",
+      );
     }
-    return jsonError(
-      err instanceof Error ? err.message : "Could not read this bill.",
-      422,
-      "ocr_failed",
-    );
   }
 
   // Persist the original image so the expense detail page can show it. This is
   // best-effort: a scan result is still useful if storage is unavailable.
   let imagePath: string | null = null;
-  try {
-    const db = getAdminClient();
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const path = `${auth.user.id}/${Date.now()}-${safeFilename(file.name || "bill.jpg")}`;
-    const { error } = await db.storage.from("bills").upload(path, bytes, {
-      contentType: file.type || "image/jpeg",
-      upsert: false,
-    });
-    if (error) {
-      console.warn(`[evenly][bills] image upload skipped: ${error.message}`);
-    } else {
-      imagePath = path;
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const db = getAdminClient();
+      const bytes = Buffer.from(await file.arrayBuffer());
+      const path = `${auth.user.id}/${Date.now()}-${safeFilename(file.name || "bill.jpg")}`;
+      const { error } = await db.storage.from("bills").upload(path, bytes, {
+        contentType: file.type || "image/jpeg",
+        upsert: false,
+      });
+      if (error) {
+        console.warn(`[evenly][bills] image upload skipped: ${error.message}`);
+      } else {
+        imagePath = path;
+      }
+    } catch (err) {
+      console.warn(
+        `[evenly][bills] image upload failed: ${
+          err instanceof Error ? err.message : "unknown error"
+        }`,
+      );
     }
-  } catch (err) {
-    console.warn(
-      `[evenly][bills] image upload failed: ${
-        err instanceof Error ? err.message : "unknown error"
-      }`,
-    );
   }
 
   return jsonOk({ ...extracted, imagePath });
