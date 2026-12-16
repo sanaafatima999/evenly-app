@@ -74,6 +74,7 @@ export default function SignUpPage() {
         email: email.trim(),
         password,
         options: {
+          emailRedirectTo: typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined,
           data: {
             full_name: name.trim(),
             phone: phone.trim(),
