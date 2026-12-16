@@ -71,7 +71,7 @@ export default function SignInPage() {
 
         <div className="pt-10">
           <h1 className="app-heading">
-            Sign in<span className="text-[#C89F7A]">.</span>
+            Login<span className="text-[#C89F7A]">.</span>
           </h1>
           <p className="app-subtext">Welcome back. Pick up right where you left off.</p>
         </div>
