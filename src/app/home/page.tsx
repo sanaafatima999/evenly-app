@@ -1513,9 +1513,6 @@ export default function HomePage() {
           <span className="home-orb home-orb--one" />
           <span className="home-orb home-orb--two" />
         </div>
-        <div className="home-airplane" aria-hidden="true">
-          <span className="home-airplane-emoji">âœˆï¸</span>
-        </div>
 
         <div className="home-inner">
           <header className="home-header">
