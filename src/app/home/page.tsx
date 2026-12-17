@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -179,7 +179,7 @@ function getGreeting(date: Date) {
   return "Good night";
 }
 
-/* â”€â”€ Small line icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Small line icons Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -255,7 +255,7 @@ function ScanIcon() {
   );
 }
 
-/* â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Page Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
 // Derive the display name and initials from stored values or the login email
 function deriveProfile() {
@@ -311,6 +311,34 @@ function saveNotifications(items: AppNotification[]) {
   try { localStorage.setItem(NOTIF_KEY, JSON.stringify(items.slice(0, 50))); } catch {}
 }
 
+
+  function decodeGroupPayload(raw: string | null): { name: string; type: string; code: string; members: string[]; splits: Array<Pick<Split, "id" | "title" | "categoryKey" | "amount" | "meta" | "delta" | "splitMode" | "participants">> } | null {
+    if (!raw) return null;
+    try {
+      const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+      const json = decodeURIComponent(escape(atob(b64 + pad)));
+      const obj = JSON.parse(json) as Record<string, unknown>;
+      const name = typeof obj.name === "string" ? obj.name.trim() : "";
+      const code = typeof obj.code === "string" ? obj.code.trim().toUpperCase() : "";
+      const type = typeof obj.type === "string" ? obj.type.trim() : "Group";
+      const members = Array.isArray(obj.members) ? obj.members.filter((m): m is string => typeof m === "string" && m.trim().length > 0) : [];
+      const splits = Array.isArray(obj.splits) ? (obj.splits as Array<Record<string, unknown>>).slice(0, 8).map((sp) => ({
+        id: typeof sp.id === "number" ? sp.id : Date.now() + Math.floor(Math.random() * 1000),
+        title: typeof sp.title === "string" ? sp.title : "Split",
+        categoryKey: typeof sp.categoryKey === "string" ? sp.categoryKey : "splitmoney",
+        amount: typeof sp.amount === "number" ? sp.amount : 0,
+        meta: typeof sp.meta === "string" ? sp.meta : "Shared split",
+        delta: typeof sp.delta === "number" ? sp.delta : 0,
+        splitMode: sp.splitMode === "custom" ? "custom" as const : "equal" as const,
+        participants: Array.isArray(sp.participants) ? sp.participants.filter((n): n is string => typeof n === "string") : [],
+      })) : [];
+      if (!name || !code) return null;
+      return { name, type: type || "Group", code, members: members.length ? members : ["You"], splits };
+    } catch {
+      return null;
+    }
+  }
 export default function HomePage() {
   const router = useRouter();
   const { displayName, initials: defaultInitials } = deriveProfile();
@@ -367,6 +395,13 @@ export default function HomePage() {
   const [payPhoneNote, setPayPhoneNote] = useState("");
 
   useEffect(() => {
+    // Preserve invite links across sign-in.
+    try {
+      const url = new URL(window.location.href);
+      const join = url.searchParams.get("join");
+      const g = url.searchParams.get("g");
+      if (join) localStorage.setItem("evenly-pending-join", JSON.stringify({ code: join.toUpperCase(), g: g || "" }));
+    } catch {}
     try {
       const raw = localStorage.getItem("evenly-session");
       const session = raw ? JSON.parse(raw) : null;
@@ -380,13 +415,37 @@ export default function HomePage() {
       if (rawSplits) {
         const parsed = JSON.parse(rawSplits);
         if (Array.isArray(parsed)) setSplits(parsed);
+      } else {
+        const seed: Split[] = [
+          { id: Date.now() - 300000, title: "Dinner at Spice Garden", categoryKey: "food", amount: 1200, meta: "You paid \u00B7 split with 2 friends", delta: 800, splitMode: "equal", participants: ["Ayesha", "Rohan"] },
+          { id: Date.now() - 200000, title: "Cab to airport", categoryKey: "cabs", amount: 600, meta: "Rohan paid \u00B7 your share", delta: -200, splitMode: "equal", participants: ["Rohan"] },
+          { id: Date.now() - 100000, title: "Movie tickets", categoryKey: "movie", amount: 900, meta: "You paid \u00B7 split with 2 friends", delta: 600, splitMode: "equal", participants: ["Ayesha", "Rohan"] },
+        ];
+        setSplits(seed);
       }
     } catch {}
     splitsHydratedRef.current = true;
     try {
       const url = new URL(window.location.href);
       const join = url.searchParams.get("join");
-      if (join) { setJoinCode(join.toUpperCase()); setGroupModal("join"); setActiveTab("home"); }
+      const g = url.searchParams.get("g");
+      if (join) {
+        const pending = { code: join.toUpperCase(), g: g || "" };
+        try { localStorage.setItem("evenly-pending-join", JSON.stringify(pending)); } catch {}
+        setJoinCode(join.toUpperCase());
+        setGroupModal("join");
+        setActiveTab("home");
+      } else {
+        const rawPending = localStorage.getItem("evenly-pending-join");
+        if (rawPending) {
+          const pending = JSON.parse(rawPending) as { code?: string; g?: string };
+          if (pending?.code) {
+            setJoinCode(String(pending.code).toUpperCase());
+            setGroupModal("join");
+            setActiveTab("home");
+          }
+        }
+      }
     } catch {}
   }, []);
 
@@ -629,7 +688,7 @@ export default function HomePage() {
           setGroupName("");
           setCreatedGroup({ name: created.name, code: created.code });
           showToast(`Group created. Code: ${created.code}`);
-          pushNotification("Group created", `${created.name} (${groupType}) · code ${created.code}`);
+          pushNotification("Group created", `${created.name} (${groupType}) Â· code ${created.code}`);
           return;
         }
       } catch {}
@@ -641,12 +700,15 @@ export default function HomePage() {
     setGroupName("");
     setCreatedGroup({ name, code });
     showToast(`Group created. Code: ${code}`);
-    pushNotification("Group created", `${name} (${groupType}) · code ${code}`);
+    pushNotification("Group created", `${name} (${groupType}) Â· code ${code}`);
   }, [groupName, groupType, saveGroups, showToast, pushNotification]);
 
-  const joinGroup = useCallback(async () => {
-    const raw = joinCode.trim();
+  const joinGroupWithPayload = useCallback(async (rawCode: string, payload?: { name: string; type: string; code: string; members: string[]; splits?: Array<Pick<Split, "id" | "title" | "categoryKey" | "amount" | "meta" | "delta" | "splitMode" | "participants">> } | null) => {
+    const raw = rawCode.trim();
     if (!raw) return;
+    const m = raw.match(/[?&]join=([^&]+)/i) || raw.match(/\/join\/([^/?#]+)/i);
+    const code = (m?.[1] ? decodeURIComponent(m[1]) : raw).trim().toUpperCase();
+    if (!code) return;
     if (syncReadyRef.current) {
       try {
         const response = await fetch("/api/groups/join", {
@@ -661,39 +723,110 @@ export default function HomePage() {
             joined,
             ...groupsRef.current.filter((g) => g.id !== joined.id),
           ]);
+          try { localStorage.removeItem("evenly-pending-join"); } catch {}
           setGroupModal(null);
           setJoinCode("");
           showToast(`Joined ${joined.name}.`);
-          pushNotification("Joined group", `Joined ${joined.name} using its invite code`);
+          pushNotification("Joined group", `Joined ${joined.name} using its invite link`);
           return;
         }
-        if (response.status === 404) {
+        if (response.status !== 404) {
+          // For other errors, fall back to local join below.
+        } else if (!payload) {
           showToast("No group found with that code.");
           return;
         }
       } catch {}
     }
-    const m = raw.match(/[?&]join=([^&]+)/i) || raw.match(/\/join\/([^/?#]+)/i);
-    const code = (m?.[1] ? decodeURIComponent(m[1]) : raw).trim().toUpperCase();
-    if (!code) return;
     const existing = groupsRef.current.find((g) => g.code.toUpperCase() === code);
     if (existing) {
+      try { localStorage.removeItem("evenly-pending-join"); } catch {}
       showToast(`You already joined ${existing.name}.`);
       setGroupModal(null);
       return;
     }
-    const g: SplitGroup = { id: Date.now().toString(), name: `Joined group ${code}`, type: "Group", code, members: ["You"], createdAt: new Date().toISOString() };
+    const g: SplitGroup = {
+      id: Date.now().toString(),
+      name: payload?.name || `Joined group ${code}`,
+      type: payload?.type || "Group",
+      code,
+      members: Array.from(new Set([...(payload?.members || []), "You"])),
+      createdAt: new Date().toISOString(),
+    };
     const next = [g, ...groupsRef.current];
     saveGroups(next);
+
+    // Import shared splits from the invite so the joined member sees the same data.
+    if (payload?.splits?.length) {
+      const existingIds = new Set(splitsRef.current.map((sp) => String(sp.id)));
+      const imported: Split[] = payload.splits
+        .filter((sp) => !existingIds.has(String(sp.id)))
+        .map((sp) => ({
+          id: typeof sp.id === "number" ? sp.id : Date.now() + Math.floor(Math.random() * 1000),
+          title: sp.title,
+          categoryKey: sp.categoryKey || "splitmoney",
+          amount: sp.amount,
+          meta: sp.meta || "Shared split",
+          delta: 0,
+          groupId: g.id,
+          groupName: g.name,
+          splitMode: sp.splitMode || "equal",
+          participants: sp.participants?.length ? sp.participants : g.members.filter((m) => m !== "You"),
+        }));
+      if (imported.length) {
+        setSplits((prev) => {
+          const merged = [...imported, ...prev].slice(0, 100);
+          try { localStorage.setItem(SPLITS_KEY, JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+    }
+
+    try { localStorage.removeItem("evenly-pending-join"); } catch {}
     setGroupModal(null);
     setJoinCode("");
-    showToast("Joined group with link/code.");
-    pushNotification("Joined group", `Joined using code ${code}`);
-  }, [joinCode, saveGroups, showToast, pushNotification]);
+    showToast(`Joined ${g.name}.`);
+    pushNotification("Joined group", `Joined ${g.name}. Shared splits are now visible.`);
+  }, [saveGroups, showToast, pushNotification]);
+
+
+  useEffect(() => {
+    if (!groupModal || groupModal !== "join") return;
+    let rawPending: string | null = null;
+    try { rawPending = localStorage.getItem("evenly-pending-join"); } catch {}
+    if (!rawPending) return;
+    try {
+      const pending = JSON.parse(rawPending) as { code?: string; g?: string };
+      const payload = decodeGroupPayload(pending?.g || null);
+      if (pending?.code && payload) {
+        void joinGroupWithPayload(pending.code, payload);
+      }
+    } catch {}
+  }, [groupModal, joinGroupWithPayload]);
+  const joinGroup = useCallback(async () => {
+    const raw = joinCode.trim();
+    if (!raw) return;
+    const m = raw.match(/[?&]join=([^&]+)/i) || raw.match(/\/join\/([^/?#]+)/i);
+    const code = (m?.[1] ? decodeURIComponent(m[1]) : raw).trim().toUpperCase();
+    const gParam = (() => { try { return new URL(raw, window.location.origin).searchParams.get("g"); } catch { return null; } })();
+    await joinGroupWithPayload(code || raw, decodeGroupPayload(gParam));
+  }, [joinCode, joinGroupWithPayload]);
 
   const copyGroupLink = useCallback(async (code: string) => {
     const g = groups.find((x) => x.code.toUpperCase() === code.toUpperCase());
-    const payload = g ? btoa(unescape(encodeURIComponent(JSON.stringify({ name: g.name, type: g.type, code: g.code, members: g.members })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") : "";
+    const groupSplits = g
+      ? splits.filter((sp) => sp.groupId === g.id).slice(0, 8).map((sp) => ({
+          id: sp.id,
+          title: sp.title,
+          categoryKey: sp.categoryKey,
+          amount: sp.amount,
+          meta: sp.meta,
+          delta: sp.delta,
+          splitMode: sp.splitMode || "equal",
+          participants: sp.participants || [],
+        }))
+      : [];
+    const payload = g ? btoa(unescape(encodeURIComponent(JSON.stringify({ name: g.name, type: g.type, code: g.code, members: g.members, splits: groupSplits })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") : "";
     const link = `${window.location.origin}/home?join=${encodeURIComponent(code)}${payload ? `&g=${payload}` : ""}`;
     try { await navigator.clipboard.writeText(link); showToast("Group link copied."); }
     catch {
@@ -1063,8 +1196,8 @@ export default function HomePage() {
         amount: Math.round(totalMinor / 100),
         meta:
           splitMode === "custom"
-            ? `You paid Â· custom split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`
-            : `You paid Â· split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`,
+            ? `You paid Ã‚Â· custom split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`
+            : `You paid Ã‚Â· split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`,
         delta,
         peopleCount: people,
         participants: ["You", ...others],
@@ -1082,7 +1215,7 @@ export default function HomePage() {
       );
       pushNotification(
         "Split added",
-        `${title} Â· ${inr(Math.round(totalMinor / 100))} total Â· your share ${inr(Math.round(yourShareMinor / 100))}`,
+        `${title} Ã‚Â· ${inr(Math.round(totalMinor / 100))} total Ã‚Â· your share ${inr(Math.round(yourShareMinor / 100))}`,
       );
       setUpiTarget({
         title,
@@ -1119,7 +1252,7 @@ export default function HomePage() {
         title: summary.title,
         categoryKey: "bills",
         amount: summary.amount,
-        meta: `You paid Â· split with ${friends} ${
+        meta: `You paid Ã‚Â· split with ${friends} ${
           friends === 1 ? "friend" : "friends"
         }`,
         delta: Math.max(
@@ -1380,7 +1513,7 @@ export default function HomePage() {
           <span className="home-orb home-orb--two" />
         </div>
         <div className="home-airplane" aria-hidden="true">
-          <span className="home-airplane-emoji">✈️</span>
+          <span className="home-airplane-emoji">âœˆï¸</span>
         </div>
 
         <div className="home-inner">
@@ -1603,7 +1736,7 @@ export default function HomePage() {
                                     </span>
                                     <span className="home-balance-row-info">
                                       <strong>{name}</strong>
-                                      <small>{s.title} Â· owes you</small>
+                                      <small>{s.title} Ã‚Â· owes you</small>
                                     </span>
                                     <strong className="home-balance-row-amount home-balance-row-amount--owed">+{inr(s.delta)}</strong>
                                   </div>
@@ -1678,7 +1811,7 @@ export default function HomePage() {
                   {visibleGroups.length === 0 ? (
                     <p className="home-people-empty">
                       {normalizedQuery
-                        ? `No groups match â€œ${query.trim()}â€.`
+                        ? `No groups match Ã¢â‚¬Å“${query.trim()}Ã¢â‚¬Â.`
                         : "Create a group for flatmates or shared expenses and share the link."}
                     </p>
                   ) : (
@@ -1687,7 +1820,7 @@ export default function HomePage() {
                         <div key={g.id} className="home-bill" style={{ alignItems: "center", cursor: "pointer" }} onClick={() => { window.location.href = `/group?id=${encodeURIComponent(g.id)}`; }}>
                           <div style={{ minWidth: 0 }}>
                             <div className="home-bill-label" style={{ fontWeight: 700 }}>{g.name}</div>
-                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} Â· Code: {g.code} Â· {g.members.length} member(s)</div>
+                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} Ã‚Â· Code: {g.code} Ã‚Â· {g.members.length} member(s)</div>
                           </div>
                           <button type="button" className="home-filter-clear" onClick={(e) => { e.stopPropagation(); void copyGroupLink(g.code); }} style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Copy link</button>
                         </div>
@@ -1769,7 +1902,7 @@ export default function HomePage() {
                                 <p style={{ margin: 0, fontSize: 13, color: "#1a1208", fontWeight: 600 }}>{t.title}</p>
                                 <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a", lineHeight: 1.45 }}>{t.meta}</p>
                               </div>
-                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>₹{t.amount.toLocaleString("en-IN")}</strong>
+                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>â‚¹{t.amount.toLocaleString("en-IN")}</strong>
                             </div>
                           ))}
                         </div>
@@ -1787,7 +1920,7 @@ export default function HomePage() {
                           {groups.slice(0, 8).map((g) => (
                             <div key={g.id} style={{ padding: "12px 14px", borderRadius: 14, background: "#fff", border: "1px solid rgba(26,18,8,0.06)" }}>
                               <p style={{ margin: 0, fontSize: 13, color: "#1a1208", fontWeight: 600 }}>{g.name}</p>
-                              <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a" }}>{g.type} Â· Code {g.code} Â· {g.members.length} member(s)</p>
+                              <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a" }}>{g.type} Ã‚Â· Code {g.code} Ã‚Â· {g.members.length} member(s)</p>
                             </div>
                           ))}
                         </div>
@@ -2165,7 +2298,7 @@ export default function HomePage() {
                     {contacts.length === 0 && (
                       <span className="home-field-hint">
                         No contacts yet. Sync your phone contacts from
-                        Profile â†’ Friends &amp; contacts, or import a .vcf file.
+                        Profile Ã¢â€ â€™ Friends &amp; contacts, or import a .vcf file.
                       </span>
                     )}
                   </label>
@@ -2280,7 +2413,7 @@ export default function HomePage() {
                           <span className="home-payee-meta">Not on Evenly</span>
                         )}
                         <span className="home-payee-arrow" aria-hidden="true">
-                          â†’
+                          Ã¢â€ â€™
                         </span>
                       </button>
                     ))}
@@ -2357,7 +2490,7 @@ export default function HomePage() {
                     <form className="home-sheet-form" onSubmit={handleAddSplit}>
                       <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                         <span>
-                          {people} {people === 1 ? "person" : "people"} Â·{" "}
+                          {people} {people === 1 ? "person" : "people"} Ã‚Â·{" "}
                           {splitMode === "custom" ? "Custom split" : "Equal split"}
                         </span>
                         <strong>
@@ -2382,7 +2515,7 @@ export default function HomePage() {
                       <label className="home-field">
                         <span>Total amount</span>
                         <div className="home-amount-wrap">
-                          <span className="home-amount-prefix" aria-hidden="true">₹</span>
+                          <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -2405,7 +2538,7 @@ export default function HomePage() {
                             onClick={() => setSplitPeople((p) => Math.max(2, p - 1))}
                             aria-label="Decrease people"
                           >
-                            âˆ’
+                            Ã¢Ë†â€™
                           </button>
                           <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>
                             {people}
@@ -2486,7 +2619,7 @@ export default function HomePage() {
                             <div key={`${name}-${index}`} className="home-share-row">
                               <span>{name}</span>
                               <div className="home-amount-wrap">
-                                <span className="home-amount-prefix" aria-hidden="true">₹</span>
+                                <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
                                 <input
                                   type="number"
                                   inputMode="decimal"
@@ -2554,7 +2687,7 @@ export default function HomePage() {
           setSplits((prev) =>
             prev.map((x) =>
               x.id === id
-                ? { ...x, delta: 0, meta: x.meta.includes(label) ? x.meta : `${x.meta} Â· ${label}` }
+                ? { ...x, delta: 0, meta: x.meta.includes(label) ? x.meta : `${x.meta} Ã‚Â· ${label}` }
                 : x,
             ),
           );
@@ -2608,7 +2741,7 @@ export default function HomePage() {
                       <span>Total amount</span>
                       <input type="number" min="1" value={groupAmount} onChange={(e) => setGroupAmount(e.target.value)} placeholder="Enter amount" />
                     </label>
-                    <p style={{ margin: "10px 0 0", fontSize: 12, color: "#6b5a4a" }}>Split between <strong>{membersCount} people</strong>{validAmount ? ` Â· ${inr(perPerson)} each` : ""}</p>
+                    <p style={{ margin: "10px 0 0", fontSize: 12, color: "#6b5a4a" }}>Split between <strong>{membersCount} people</strong>{validAmount ? ` Ã‚Â· ${inr(perPerson)} each` : ""}</p>
                     <p style={{ margin: "6px 0 0", fontSize: 12, color: "#7a6a5a" }}>Members: {selectedGroup.members.join(", ")}</p>
                     <button
                       type="button"
@@ -2625,7 +2758,7 @@ export default function HomePage() {
                           title: selectedGroup.name,
                           categoryKey: "bills",
                           amount: amt,
-                          meta: `You paid Â· split with ${count - 1} people`,
+                          meta: `You paid Ã‚Â· split with ${count - 1} people`,
                           delta: amt - each,
                           peopleCount: count,
                           participants: selectedGroup.members.length ? selectedGroup.members : ["You"],
@@ -2634,7 +2767,7 @@ export default function HomePage() {
                         };
                         setSplits((prev) => [split, ...prev]);
                         void pushSplit(split);
-                        pushNotification("Group split added", `${selectedGroup.name} Â· ${inr(amt)} split between ${count} people.`);
+                        pushNotification("Group split added", `${selectedGroup.name} Ã‚Â· ${inr(amt)} split between ${count} people.`);
                         showToast("Split added.");
                         setGroupAmount("");
                         setUpiTarget({ title: selectedGroup.name, amount: each, note: `Evenly: ${selectedGroup.name}`, splitId: newId });
@@ -2729,11 +2862,11 @@ export default function HomePage() {
                 <div className="home-sheet-form" style={{ gap: 12 }}>
                   <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                     <span>Where it was spent</span>
-                    <strong>{card.label} Â· {selectedSplit.title}</strong>
+                    <strong>{card.label} Ã‚Â· {selectedSplit.title}</strong>
                   </div>
                   <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                     <span>How it was split</span>
-                    <strong>Total {inr(selectedSplit.amount)} Â· {people} people Â· {inr(perPerson)} each</strong>
+                    <strong>Total {inr(selectedSplit.amount)} Ã‚Â· {people} people Ã‚Â· {inr(perPerson)} each</strong>
                   </div>
                   <div style={{ background: "#fffaf6", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 14, padding: 14 }}>
                     <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#7a6a5a", textTransform: "uppercase", letterSpacing: ".04em" }}>Who split it</p>
@@ -2749,7 +2882,7 @@ export default function HomePage() {
                   <div className="home-sheet-preview">
                     <span>Your share</span>
                     <strong>
-                      {inr(perPerson)} Â·{" "}
+                      {inr(perPerson)} Ã‚Â·{" "}
                       {selectedSplit.delta < 0
                         ? `you owe ${inr(Math.abs(selectedSplit.delta))}`
                         : `you get back ${inr(Math.max(0, selectedSplit.delta))}`}
@@ -2813,7 +2946,7 @@ export default function HomePage() {
                   <input type="text" value={payPhone} onChange={(e) => setPayPhone(e.target.value)} placeholder="e.g. 9876543210 or name@upi" />
                 </label>
                 <label className="home-field">
-                  <span>Amount (₹)</span>
+                  <span>Amount (â‚¹)</span>
                   <input type="number" min="1" value={payPhoneAmount} onChange={(e) => setPayPhoneAmount(e.target.value)} placeholder="Enter amount" />
                 </label>
                 <label className="home-field">
@@ -2952,3 +3085,4 @@ export default function HomePage() {
     </MotionConfig>
   );
 }
+
