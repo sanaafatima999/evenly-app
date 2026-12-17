@@ -1943,7 +1943,7 @@ export default function HomePage() {
               aria-expanded={fabOpen}
               aria-haspopup="menu"
             >
-              <span aria-hidden="true" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontFamily: "inherit" }}>$</span>
+              <span aria-hidden="true" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontFamily: "inherit" }}>{"\u20B9"}</span>
             </button>
             <span
               onClick={() => setFabOpen((v) => !v)}

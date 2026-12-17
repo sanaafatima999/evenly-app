@@ -143,7 +143,7 @@ export default function ExpenseList() {
               {expenses.map((expense) => (
                 <tr key={expense.id} className="border-b border-gray-200 hover:bg-gray-50">
                   <td className="p-4">{expense.description}</td>
-                  <td className="p-4">$${expense.amount}</td>
+                  <td className="p-4">{"\u20B9"}{expense.amount}</td>
                   <td className="p-4">{expense.paidBy}</td>
                   <td className="p-4">
                     {expense.splitAmong.map((email: string) => (

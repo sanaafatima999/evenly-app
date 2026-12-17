@@ -239,7 +239,7 @@ export default function TransactionsPage() {
           color: "#0b1444",
           fontWeight: "600",
         }}>
-          ₹{monthlyTotal.toLocaleString()}
+{"\u20B9"}{monthlyTotal.toLocaleString("en-IN")}
         </div>
       </div>
 
@@ -495,7 +495,7 @@ export default function TransactionsPage() {
                       textAlign: "right",
                     }}
                   >
-                    ₹{t.amount}
+                    {"\u20B9"}{t.amount.toLocaleString("en-IN")}
                   </td>
                 </tr>
               ))}

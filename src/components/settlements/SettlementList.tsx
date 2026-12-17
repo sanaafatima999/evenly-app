@@ -144,7 +144,7 @@ export default function SettlementList() {
                 <tr key={settlement.id} className="border-b border-gray-200 hover:bg-gray-50">
                   <td className="p-4">{settlement.from}</td>
                   <td className="p-4">{settlement.to}</td>
-                  <td className="p-4">$${settlement.amount}</td>
+                  <td className="p-4">{"\u20B9"}{settlement.amount}</td>
                   <td className="p-4">{settlement.description}</td>
                   <td className="p-4">
                     <span 
