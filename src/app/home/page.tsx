@@ -433,7 +433,6 @@ export default function HomePage() {
         const pending = { code: join.toUpperCase(), g: g || "" };
         try { localStorage.setItem("evenly-pending-join", JSON.stringify(pending)); } catch {}
         setJoinCode(join.toUpperCase());
-        setGroupModal("join");
         setActiveTab("home");
       } else {
         const rawPending = localStorage.getItem("evenly-pending-join");
@@ -441,7 +440,6 @@ export default function HomePage() {
           const pending = JSON.parse(rawPending) as { code?: string; g?: string };
           if (pending?.code) {
             setJoinCode(String(pending.code).toUpperCase());
-            setGroupModal("join");
             setActiveTab("home");
           }
         }
@@ -790,19 +788,22 @@ export default function HomePage() {
   }, [saveGroups, showToast, pushNotification]);
 
 
+  const autoJoinRanRef = useRef(false);
   useEffect(() => {
-    if (!groupModal || groupModal !== "join") return;
+    if (autoJoinRanRef.current) return;
     let rawPending: string | null = null;
     try { rawPending = localStorage.getItem("evenly-pending-join"); } catch {}
     if (!rawPending) return;
+    autoJoinRanRef.current = true;
     try {
       const pending = JSON.parse(rawPending) as { code?: string; g?: string };
       const payload = decodeGroupPayload(pending?.g || null);
-      if (pending?.code && payload) {
+      if (pending?.code) {
+        setJoinCode(String(pending.code).toUpperCase());
         void joinGroupWithPayload(pending.code, payload);
       }
     } catch {}
-  }, [groupModal, joinGroupWithPayload]);
+  }, [joinGroupWithPayload]);
   const joinGroup = useCallback(async () => {
     const raw = joinCode.trim();
     if (!raw) return;
