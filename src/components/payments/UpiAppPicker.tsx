@@ -56,12 +56,27 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
   const [amountInput, setAmountInput] = useState("");
   const [vpaInput, setVpaInput] = useState("");
   const [openedApp, setOpenedApp] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const copyVpa = async () => {
+    const vpa = vpaInput.trim();
+    if (!vpa) return;
+    try {
+      await navigator.clipboard?.writeText(vpa);
+      setCopied(true);
+      showToast?.("UPI ID copied.");
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      showToast?.("Couldn't copy. Long-press the UPI ID to copy it.");
+    }
+  };
 
   useEffect(() => {
     if (!open || !target) return;
     setAmountInput(target.amount > 0 ? String(Math.round(target.amount)) : "");
     setVpaInput(target.payeeVpa || "");
     setOpenedApp(null);
+    setCopied(false);
   }, [open, target]);
 
   const numeric = Number(amountInput);
@@ -180,6 +195,17 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                 </label>
               </div>
 
+              {vpaInput.trim() && (
+                <button
+                  type="button"
+                  className="home-filter-clear"
+                  onClick={() => void copyVpa()}
+                  style={{ padding: "8px 12px", justifySelf: "start" }}
+                >
+                  {copied ? "UPI ID copied" : "Copy UPI ID"}
+                </button>
+              )}
+
               {target.payeeName && target.payeeName !== "Payment" && !vpaInput.trim() && (
                 <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
                   {target.payeeName} hasn't saved a UPI ID yet. Enter it above if you know it, or pay them using their number in your UPI app and record it below.
@@ -213,7 +239,7 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
               <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.45 }}>
                 {openedApp
                   ? `Opening ${openedApp}... if nothing happens, install ${openedApp} or try "Other UPI app".`
-                  : "If an app doesn't open, try \"Other UPI app\" or open your UPI app manually."}
+                  : "If an app doesn't open (common on iOS), copy the UPI ID and pay manually in your UPI app, then record it below."}
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
