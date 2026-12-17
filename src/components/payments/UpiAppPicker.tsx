@@ -83,12 +83,23 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
     setOpenedApp(app.name);
     notify?.(
       `Opening ${app.name}`,
-      `${target?.title || "Split"} · ₹${Math.round(numeric).toLocaleString("en-IN")} · payment happens outside Evenly.`,
+      `${target?.title || "Split"} - Rs ${Math.round(numeric).toLocaleString("en-IN")} - payment happens outside Evenly.`,
     );
     try {
-      window.location.href = link;
+      // Anchor click is the most reliable way to open custom URI schemes on Android.
+      const a = document.createElement("a");
+      a.href = link;
+      a.rel = "noopener noreferrer";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch {
-      showToast?.(`Could not open ${app.name}. Try “Other UPI app”.`);
+      try {
+        window.location.href = link;
+      } catch {
+        showToast?.(`Could not open ${app.name}. Try "Other UPI app".`);
+      }
     }
   };
 
@@ -135,19 +146,19 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
 
             <div className="home-sheet-form">
               <p style={{ margin: 0, fontSize: 13, color: "#6b5a4a", lineHeight: 1.5 }}>
-                Choose a UPI app to complete this payment. Evenly won’t hold or move money — the app opens outside Evenly with the amount pre-filled.
+                Choose a UPI app to complete this payment. Evenly won't hold or move money - the app opens outside Evenly with the amount pre-filled.
               </p>
 
               {target.payeeName && target.payeeName !== "Payment" && (
                 <p style={{ margin: 0, fontSize: 12, color: "#6b5a4a", lineHeight: 1.45 }}>
                   Paying <strong>{target.payeeName}</strong>
-                  {target.payeeVpa ? " · UPI ID filled in below" : " · no UPI ID saved yet"}
+                  {target.payeeVpa ? " - UPI ID filled in below" : " - no UPI ID saved yet"}
                 </p>
               )}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <label className="home-field">
-                  <span>Amount (₹)</span>
+                  <span>Amount (INR)</span>
                   <input
                     type="number"
                     min="1"
@@ -171,7 +182,7 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
 
               {target.payeeName && target.payeeName !== "Payment" && !vpaInput.trim() && (
                 <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
-                  {target.payeeName} hasn’t saved a UPI ID yet. Enter it above if you know it, or pay them using their number in your UPI app and record it below.
+                  {target.payeeName} hasn't saved a UPI ID yet. Enter it above if you know it, or pay them using their number in your UPI app and record it below.
                 </p>
               )}
 
@@ -201,8 +212,8 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
 
               <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.45 }}>
                 {openedApp
-                  ? `Opening ${openedApp}… if nothing happens, install ${openedApp} or try “Other UPI app”.`
-                  : "If an app doesn’t open, try “Other UPI app” or open your UPI app manually."}
+                  ? `Opening ${openedApp}... if nothing happens, install ${openedApp} or try "Other UPI app".`
+                  : "If an app doesn't open, try \"Other UPI app\" or open your UPI app manually."}
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -215,7 +226,7 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                   }}
                   style={{ padding: "10px 12px" }}
                 >
-                  I’ve paid via UPI app (record)
+                  I've paid via UPI app (record)
                 </button>
                 <button
                   type="button"
