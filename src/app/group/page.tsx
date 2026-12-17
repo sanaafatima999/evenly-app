@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import UpiAppPicker, { type UpiTarget } from "~/components/payments/UpiAppPicker";
 
@@ -16,7 +16,19 @@ type Split = {
   participants?: string[];
   groupId?: string;
   groupName?: string;
+  serverId?: string;
 };
+
+/** Equal shares payload for the sync API (member names as stored). */
+function equalShares(names: string[], totalMinor: number) {
+  const count = Math.max(1, names.length);
+  const base = Math.floor(totalMinor / count);
+  const remainder = totalMinor % count;
+  return names.map((name, index) => ({
+    name: name.replace(/\s*\(you\)\s*$/i, ""),
+    amountMinor: base + (index < remainder ? 1 : 0),
+  }));
+}
 
 const GROUPS_KEY = "evenly-groups";
 const SPLITS_KEY = "evenly-splits";
@@ -33,6 +45,29 @@ function GroupPageInner() {
   const [amount, setAmount] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [upiTarget, setUpiTarget] = useState<UpiTarget | null>(null);
+  const serverSyncedRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!id || !id.startsWith("grp_")) return;
+      try {
+        const response = await fetch(`/api/groups/${encodeURIComponent(id)}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const json = await response.json().catch(() => null);
+        const data = json?.data as { group?: SplitGroup; splits?: Split[] } | undefined;
+        if (!data?.group || cancelled) return;
+        serverSyncedRef.current = true;
+        setGroup(data.group);
+        if (Array.isArray(data.splits)) setSplits(data.splits);
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     try {
@@ -86,17 +121,91 @@ function GroupPageInner() {
     setNotice("Expense added to group.");
     setTimeout(() => setNotice(null), 2200);
     setUpiTarget({ title: group.name, amount: each, note: `Evenly: ${group.name}`, splitId: split.id });
+
+    // Sync to the backend so other group members see it on their devices.
+    if (serverSyncedRef.current && group.id.startsWith("grp_")) {
+      const names = group.members.length ? group.members : ["You"];
+      void (async () => {
+        try {
+          const response = await fetch("/api/splits", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              clientId: String(split.id),
+              title: group.name,
+              categoryKey: "bills",
+              amount: amt,
+              splitMode: "equal",
+              groupId: group.id,
+              shares: equalShares(names, Math.round(amt * 100)),
+            }),
+          });
+          const json = await response.json().catch(() => null);
+          const serverId = json?.data?.split?.serverId as string | undefined;
+          if (response.ok && serverId) {
+            setSplits((previous) => {
+              const updated = previous.map((entry) =>
+                entry.id === split.id ? { ...entry, serverId } : entry,
+              );
+              try { localStorage.setItem(SPLITS_KEY, JSON.stringify(updated.slice(0, 100))); } catch {}
+              return updated;
+            });
+          }
+        } catch {}
+      })();
+    }
+  };
+
+  const addMember = async () => {
+    if (!group) return;
+    const name = window.prompt("Add member name:");
+    if (!name || !name.trim()) return;
+    const nextName = name.trim();
+    if (group.members.includes(nextName)) return;
+
+    if (serverSyncedRef.current && group.id.startsWith("grp_")) {
+      try {
+        const response = await fetch(`/api/groups/${encodeURIComponent(group.id)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: nextName }),
+        });
+        const json = await response.json().catch(() => null);
+        const updated = json?.data as SplitGroup | undefined;
+        if (response.ok && updated) {
+          setGroup(updated);
+          return;
+        }
+      } catch {}
+    }
+
+    const updated = { ...group, members: [...group.members, nextName] };
+    setGroup(updated);
+    try {
+      const raw = localStorage.getItem(GROUPS_KEY);
+      const groups: SplitGroup[] = raw ? JSON.parse(raw) : [];
+      const next = groups.map((g) => g.id === group.id ? updated : g);
+      localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+    } catch {}
   };
 
   const recordUpiPaid = (via: "upi" | "cash", appName?: string) => {
     const target = upiTarget;
     if (!target?.splitId) return;
     const label = via === "cash" ? "paid cash" : appName ? `paid via ${appName}` : "paid via UPI app";
+    const settled = splits.find((s) => s.id === target.splitId);
     const next = splits.map((s) =>
       s.id === target.splitId ? { ...s, delta: 0, meta: `${s.meta} · ${label}` } : s,
     );
     setSplits(next);
     try { localStorage.setItem(SPLITS_KEY, JSON.stringify(next.slice(0, 100))); } catch {}
+    if (settled?.serverId) {
+      void fetch(`/api/splits/${encodeURIComponent(settled.serverId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "settle", via, appName }),
+      }).catch(() => undefined);
+    }
     setNotice(via === "cash" ? "Recorded as paid in cash." : "Recorded as paid via UPI app.");
     setTimeout(() => setNotice(null), 2200);
   };
@@ -123,20 +232,7 @@ function GroupPageInner() {
           <section style={{ marginTop: 18, background: "#fff", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 18, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <h2 style={{ margin: 0, fontSize: 18, fontFamily: "Playfair Display, Georgia, serif" }}>Members</h2>
-              <button type="button" onClick={() => {
-                const name = window.prompt("Add member name:");
-                if (!name || !name.trim()) return;
-                const nextName = name.trim();
-                if (group.members.includes(nextName)) return;
-                const updated = { ...group, members: [...group.members, nextName] };
-                setGroup(updated);
-                try {
-                  const raw = localStorage.getItem(GROUPS_KEY);
-                  const groups: SplitGroup[] = raw ? JSON.parse(raw) : [];
-                  const next = groups.map((g) => g.id === group.id ? updated : g);
-                  localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
-                } catch {}
-              }} style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fffaf6", color: "#1a1208", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add people</button>
+              <button type="button" onClick={() => void addMember()} style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fffaf6", color: "#1a1208", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add people</button>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               {group.members.map((m) => (

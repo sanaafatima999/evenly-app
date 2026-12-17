@@ -10,6 +10,28 @@ function getUsers(): LocalUser[] {
   try { return JSON.parse(localStorage.getItem("evenly-users") || "[]"); } catch { return []; }
 }
 
+function persistLocalSession(profile: { email: string; name?: string; phone?: string }) {
+  const localPart = profile.email.trim().split("@")[0].replace(/[._-]/g, " ");
+  const words = (profile.name || localPart).split(/\s+/).filter(Boolean);
+  const initials = words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
+  // On-device splits/groups belong to whoever was last signed in on this
+  // device. If a different account signs in, drop them so one person's
+  // local data is never shown to (or uploaded for) another account.
+  try {
+    const owner = localStorage.getItem("evenly-local-owner");
+    if (owner && owner.toLowerCase() !== profile.email.trim().toLowerCase()) {
+      localStorage.removeItem("evenly-splits");
+      localStorage.removeItem("evenly-groups");
+    }
+    localStorage.setItem("evenly-local-owner", profile.email.trim());
+  } catch {}
+  localStorage.setItem("evenly-session", JSON.stringify({ email: profile.email, name: profile.name || "", phone: profile.phone || "" }));
+  localStorage.setItem("evenly-initials", initials || "AK");
+  localStorage.setItem("evenly-email", profile.email);
+  localStorage.setItem("evenly-name", words[0] ?? "");
+  if (profile.phone) localStorage.setItem("evenly-phone", profile.phone);
+}
+
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -29,29 +51,49 @@ export default function SignInPage() {
 
     try {
       setSubmitting(true);
+
+      // 1. Try the cross-device sync account first.
+      let serverMessage: string | null = null;
+      try {
+        const response = await fetch("/api/auth/signin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+        const json = await response.json().catch(() => null);
+        if (response.ok && json?.data?.user) {
+          const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
+          persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name, phone: profile.phone ?? undefined });
+          router.replace("/onboarding");
+          return;
+        }
+        if (response.status !== 503 && response.status !== 404) {
+          serverMessage = json?.error?.message ?? "Invalid email or password.";
+        }
+      } catch {
+        // Offline or no network — fall back to the on-device account below.
+      }
+
+      // 2. Local-only mode / account created on this device before sync.
       const users = getUsers();
       const existing = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
       let user = existing;
       if (existing && existing.password !== password) {
-        setError("Invalid password.");
+        setError(serverMessage ?? "Invalid password.");
         return;
       }
       if (!existing) {
-        // Frontend-only fallback: create a local account on first sign-in.
+        if (serverMessage) {
+          // Sync backend is active, so unknown accounts must sign up first.
+          setError(`${serverMessage} New to Evenly? Create an account.`);
+          return;
+        }
+        // Local-only fallback: create a local account on first sign-in.
         user = { email: email.trim(), password, name: email.trim().split("@")[0] };
         localStorage.setItem("evenly-users", JSON.stringify([user, ...users]));
       }
 
-      const currentUser = user!;
-      const localPart = email.trim().split("@")[0].replace(/[._-]/g, " ");
-      const words = (currentUser.name || localPart).split(/\s+/).filter(Boolean);
-      const initials = words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-      localStorage.setItem("evenly-session", JSON.stringify({ email: currentUser.email, name: currentUser.name || "", phone: currentUser.phone || "" }));
-      localStorage.setItem("evenly-initials", initials || "AK");
-      localStorage.setItem("evenly-email", currentUser.email);
-      localStorage.setItem("evenly-name", words[0] ?? "");
-      if (currentUser.phone) localStorage.setItem("evenly-phone", currentUser.phone);
-
+      persistLocalSession({ email: user!.email, name: user!.name, phone: user!.phone });
       router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");

@@ -166,6 +166,9 @@ export default function ProfilePage() {
     setAccountBusy("logout");
     setProfileNote(null);
     try {
+      await fetch("/api/auth/signout", { method: "POST" }).catch(() => undefined);
+    } catch {}
+    try {
       localStorage.removeItem("evenly-session");
       localStorage.removeItem("evenly-name");
       localStorage.removeItem("evenly-phone");

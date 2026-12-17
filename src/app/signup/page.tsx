@@ -7,6 +7,25 @@ import { useState } from "react";
 type LocalUser = { name?: string; email: string; phone?: string; password: string };
 function getUsers(): LocalUser[] { try { return JSON.parse(localStorage.getItem("evenly-users") || "[]"); } catch { return []; } }
 
+function persistLocalSession(profile: { email: string; name?: string; phone?: string }) {
+  const words = (profile.name || profile.email.split("@")[0]).split(/\s+/).filter(Boolean);
+  // Drop any previous account's on-device splits/groups before this account
+  // uses the device, so local data is never shown to or uploaded for someone else.
+  try {
+    const owner = localStorage.getItem("evenly-local-owner");
+    if (owner && owner.toLowerCase() !== profile.email.trim().toLowerCase()) {
+      localStorage.removeItem("evenly-splits");
+      localStorage.removeItem("evenly-groups");
+    }
+    localStorage.setItem("evenly-local-owner", profile.email.trim());
+  } catch {}
+  localStorage.setItem("evenly-session", JSON.stringify({ email: profile.email, name: profile.name || "", phone: profile.phone || "" }));
+  localStorage.setItem("evenly-initials", words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "AK");
+  localStorage.setItem("evenly-email", profile.email);
+  localStorage.setItem("evenly-name", words[0] ?? "");
+  localStorage.setItem("evenly-phone", profile.phone || "");
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -33,6 +52,30 @@ export default function SignUpPage() {
 
     try {
       setSubmitting(true);
+
+      // 1. Try the cross-device sync backend first.
+      try {
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim(), password }),
+        });
+        const json = await response.json().catch(() => null);
+        if (response.ok && json?.data?.user) {
+          const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
+          persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name ?? name.trim(), phone: profile.phone ?? phone.trim() });
+          router.replace("/onboarding");
+          return;
+        }
+        if (response.status !== 503 && response.status !== 404) {
+          setError(json?.error?.message ?? "Could not create account.");
+          return;
+        }
+      } catch {
+        // Offline — fall through to the local-only account below.
+      }
+
+      // 2. Local-only fallback.
       const users = getUsers();
       if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
         setError("An account with this email already exists.");
@@ -40,12 +83,7 @@ export default function SignUpPage() {
       }
       const user: LocalUser = { name: name.trim(), email: email.trim(), phone: phone.trim(), password };
       localStorage.setItem("evenly-users", JSON.stringify([user, ...users]));
-      localStorage.setItem("evenly-session", JSON.stringify({ email: user.email, name: user.name, phone: user.phone }));
-      const words = name.trim().split(/\s+/).filter(Boolean);
-      localStorage.setItem("evenly-initials", words.slice(0,2).map((w)=>w[0]?.toUpperCase() ?? "").join("") || "AK");
-      localStorage.setItem("evenly-email", user.email);
-      localStorage.setItem("evenly-name", words[0] ?? "");
-      localStorage.setItem("evenly-phone", user.phone || "");
+      persistLocalSession({ email: user.email, name: user.name, phone: user.phone });
       router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");

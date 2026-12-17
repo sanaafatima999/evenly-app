@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "~/lib/server/auth";
 
 export function jsonOk<T>(data: T, status = 200) {
   return NextResponse.json({ data }, { status });
@@ -9,22 +10,55 @@ export function jsonError(message: string, status = 400, code = "bad_request") {
 }
 
 export const notConfigured = () =>
-  jsonError("Backend not configured.", 503, "not_configured");
+  jsonError(
+    "Cross-device sync is not configured on this deployment yet.",
+    503,
+    "not_configured",
+  );
 export const unauthorized = () =>
-  jsonError("Authentication required.", 401, "unauthorized");
+  jsonError("Sign in to continue.", 401, "unauthorized");
 export const forbidden = () =>
   jsonError("You do not have access to this resource.", 403, "forbidden");
 export const notFound = () => jsonError("Not found.", 404, "not_found");
 
 /**
- * Frontend-only auth shim. Returns a local user so API routes can work without
- * a backend auth provider.
+ * Resolve the API user. When a cross-device session cookie is present the real
+ * account is returned; otherwise routes fall back to the local-only shim so
+ * the app keeps working without the sync backend.
  */
 export async function getAuthUser(): Promise<
-  { user: { id: string; email?: string; user_metadata?: Record<string, unknown> }; error?: undefined } |
-  { user?: undefined; error: NextResponse }
+  {
+    user: {
+      id: string;
+      email?: string;
+      user_metadata?: Record<string, unknown>;
+      real?: boolean;
+    };
+    error?: undefined;
+  } | {
+    user?: undefined;
+    error: NextResponse;
+  }
 > {
-  return { user: { id: "local-user", email: "local@evenly.app", user_metadata: { full_name: "You" } } };
+  const sessionUser = await getSessionUser();
+  if (sessionUser) {
+    return {
+      user: {
+        id: sessionUser.id,
+        email: sessionUser.email,
+        user_metadata: { full_name: sessionUser.name },
+        real: true,
+      },
+    };
+  }
+  return {
+    user: {
+      id: "local-user",
+      email: "local@evenly.app",
+      user_metadata: { full_name: "You" },
+      real: false,
+    },
+  };
 }
 
 /** Convert a rupee amount to integer paise, rejecting invalid/zero values. */

@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { allocateEqual, allocateProportional } from "~/lib/split/allocate";
+import {
+  detectTranscriptScript,
+  parseExpenseLocally,
+} from "~/lib/ai/local-parse";
 
 /**
  * AI Voice Expense Entry.
@@ -52,7 +56,12 @@ interface Draft {
 }
 
 interface CreatedBill {
-  bill: { id: string; merchant_name: string | null; bill_total_minor: number };
+  bill: {
+    id: string;
+    merchant_name: string | null;
+    bill_total_minor: number;
+    synced?: boolean;
+  };
   participants: {
     id: string;
     user_id: string | null;
@@ -98,6 +107,7 @@ interface Props {
     amount: number;
     participantCount: number;
     yourShareMinor: number;
+    synced?: boolean;
   }) => void;
 }
 
@@ -111,12 +121,87 @@ const CATEGORY_OPTIONS = [
   ["other", "Other"],
 ] as const;
 
-const EXAMPLES = [
-  "We spent 1,800 rupees on lunch. Split equally between me, Ayesha and Sara.",
-  "Taxi to airport was 640. Split it between me and Rohan.",
-  "Change the total to 2,000.",
-  "Remove Sara.",
+const VOICE_HINT =
+  "Try “1,800 on lunch with Ayesha and Sara” — in any language you speak.";
+
+/** Spoken languages supported by the browser speech engine in India. */
+const SUPPORTED_SPEECH_LANGS = [
+  "en-IN",
+  "hi-IN",
+  "bn-IN",
+  "mr-IN",
+  "ta-IN",
+  "te-IN",
+  "gu-IN",
+  "kn-IN",
+  "ml-IN",
+  "pa-IN",
+  "or-IN",
+  "as-IN",
+  "ur-IN",
 ];
+
+const LANG_LABEL: Record<string, string> = {
+  "en-IN": "English",
+  "hi-IN": "हिन्दी",
+  "bn-IN": "বাংলা",
+  "mr-IN": "मराठी",
+  "ta-IN": "தமிழ்",
+  "te-IN": "తెలుగు",
+  "gu-IN": "ગુજરાતી",
+  "kn-IN": "ಕನ್ನಡ",
+  "ml-IN": "മലയാളം",
+  "pa-IN": "ਪੰਜਾਬੀ",
+  "or-IN": "ଓଡ଼ିଆ",
+  "as-IN": "অসমীয়া",
+  "ur-IN": "اردو",
+};
+
+const SCRIPT_LANG: Array<[RegExp, string]> = [
+  [/[\u0900-\u097f]/, "hi-IN"],
+  [/[\u0980-\u09ff]/, "bn-IN"],
+  [/[\u0a00-\u0a7f]/, "pa-IN"],
+  [/[\u0a80-\u0aff]/, "gu-IN"],
+  [/[\u0b00-\u0b7f]/, "or-IN"],
+  [/[\u0b80-\u0bff]/, "ta-IN"],
+  [/[\u0c00-\u0c7f]/, "te-IN"],
+  [/[\u0c80-\u0cff]/, "kn-IN"],
+  [/[\u0d00-\u0d7f]/, "ml-IN"],
+  [/[\u0600-\u06ff]/, "ur-IN"],
+];
+
+function scriptToLang(text: string): string | null {
+  for (const [pattern, code] of SCRIPT_LANG) {
+    if (pattern.test(text)) return code;
+  }
+  return null;
+}
+
+/**
+ * Pick the starting recognition language from the device/browser languages.
+ * Indian-language phones start in their own language; everything else starts
+ * with Indian English which also handles Hinglish phrases.
+ */
+function detectBrowserSpeechLang(): string {
+  if (typeof navigator === "undefined") return "en-IN";
+  const candidates = [
+    ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+    navigator.language,
+  ].filter(Boolean) as string[];
+  for (const raw of candidates) {
+    const locale = raw.replace("_", "-");
+    const exact = SUPPORTED_SPEECH_LANGS.find(
+      (code) => code.toLowerCase() === locale.toLowerCase(),
+    );
+    if (exact) return exact;
+    const base = locale.split("-")[0]?.toLowerCase();
+    const byBase = SUPPORTED_SPEECH_LANGS.find((code) =>
+      code.toLowerCase().startsWith(`${base}-`),
+    );
+    if (byBase && base !== "en") return byBase;
+  }
+  return "en-IN";
+}
 
 function toMinor(value: string | number | null): number {
   const numeric =
@@ -149,7 +234,7 @@ function initialsOf(name: string): string {
 }
 
 function normalizeName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function speechCtor(): (new () => Recognition) | null {
@@ -161,12 +246,12 @@ function speechCtor(): (new () => Recognition) | null {
   return scoped.SpeechRecognition ?? scoped.webkitSpeechRecognition ?? null;
 }
 
-function speakText(text: string) {
+function speakText(text: string, lang = "en-IN") {
   try {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-IN";
+    u.lang = lang;
     u.rate = 1;
     window.speechSynthesis.speak(u);
   } catch {}
@@ -181,6 +266,8 @@ export default function VoiceExpenseFlow({
   const [step, setStep] = useState<Step>("listen");
   const [supported, setSupported] = useState(true);
   const [lang, setLang] = useState("en-IN");
+  const langRef = useRef("en-IN");
+  const errorRef = useRef<string | null>(null);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -214,6 +301,7 @@ export default function VoiceExpenseFlow({
 
   const recognitionRef = useRef<Recognition | null>(null);
   const finalRef = useRef("");
+  const liveRef = useRef("");
   const correctionRef = useRef(false);
   const openRef = useRef(false);
   const submitKeyRef = useRef<string | null>(null);
@@ -252,6 +340,13 @@ export default function VoiceExpenseFlow({
       return;
     }
     openRef.current = true;
+
+    // Recognise the language the device is set to (English, Hindi, Bengali,
+    // Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia,
+    // Assamese or Urdu). Script detection can switch it mid-session.
+    const detectedLang = detectBrowserSpeechLang();
+    langRef.current = detectedLang;
+    setLang(detectedLang);
 
     let cancelled = false;
     const supportsSpeech = Boolean(speechCtor());
@@ -418,14 +513,17 @@ export default function VoiceExpenseFlow({
 
           const candidates = matches[participant.name] ?? [];
           const best = candidates[0];
-          const autoResolved = Boolean(
+          const strongMatch = Boolean(
             candidates.length === 1 && best && best.score >= 0.8,
           );
+          // If the spoken name has no matching Evenly/contact candidate, fill
+          // it automatically as a guest so the preview opens ready to review.
+          const autoResolved = strongMatch || candidates.length === 0;
 
           next.push({
-            key: autoResolved ? best.id : `spoken-${key || Date.now()}`,
-            userId: autoResolved ? best.id : null,
-            name: autoResolved ? best.name : participant.name,
+            key: strongMatch ? best.id : `spoken-${key || Date.now()}`,
+            userId: strongMatch ? best.id : null,
+            name: strongMatch ? best.name : participant.name,
             isCreator: false,
             spokenName: participant.name,
             amountMinor: participant.amountMinor,
@@ -488,10 +586,13 @@ export default function VoiceExpenseFlow({
         .filter((participant) => !participant.isCreator)
         .some((participant) => {
           const candidates = matches[participant.name] ?? [];
-          return !(candidates.length === 1 && candidates[0].score >= 0.8);
+          return (
+            candidates.length > 0 &&
+            !(candidates.length === 1 && candidates[0].score >= 0.8)
+          );
         });
 
-      setStep(draft.totalMinor === null || needsPeople ? "people" : "preview");
+      setStep(needsPeople ? "people" : "preview");
     },
     [profile],
   );
@@ -523,9 +624,23 @@ export default function VoiceExpenseFlow({
         if (!data?.draft) throw new Error("No draft was returned.");
 
         applyDraft(data.draft, data.matches ?? {});
-        if (correcting) showToast("Draft updated — review the new total");
+        if (correcting) {
+          showToast("Draft updated — review the new total");
+        } else {
+          speakText("Got it. Review the details before saving.", langRef.current);
+        }
         setCorrectionText("");
       } catch (err) {
+        if (!correcting && text.trim()) {
+          // The browser parser is deterministic and works offline; use it as a
+          // fallback so a network hiccup never loses what was spoken.
+          const local = parseExpenseLocally(text);
+          applyDraft(local.draft, {});
+          speakText("Got it. Review the details before saving.", langRef.current);
+          setCorrectionText("");
+          setError(null);
+          return;
+        }
         setError(err instanceof Error ? err.message : "Something went wrong.");
         if (correcting) setStep("preview");
       } finally {
@@ -535,51 +650,66 @@ export default function VoiceExpenseFlow({
     [applyDraft, currentDraft, showToast],
   );
 
+  /**
+   * Fill the draft live from partial speech (interim + final words) so the
+   * form updates as the user speaks, not only after they stop.
+   */
   const applyLocalTranscript = useCallback((text: string) => {
     const t = text.trim();
     if (!t) return;
-    const amountMatch = t.match(/(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-    if (amountMatch) setTotalInput(amountMatch[1].replace(/,/g, ""));
-    const lower = t.toLowerCase();
-    const cat = /dinner|lunch|food|breakfast|coffee|pizza|restaurant|biryani|snack/.test(lower) ? "food"
-      : /cab|uber|ola|taxi|train|bus|flight|auto|metro|ride/.test(lower) ? "transport"
-      : /grocery|vegetable|milk|fruit|market/.test(lower) ? "groceries"
-      : /doctor|hospital|medicine|medical|pharmacy/.test(lower) ? "hospital"
-      : /grocery|vegetable|milk|fruit/.test(lower) ? "groceries"
-      : null;
-    if (cat) setCategory(cat);
-    const descMatch = t.match(/(?:for|on|at)\s+([a-zA-Z][a-zA-Z ]{1,40})/i);
-    if (descMatch) {
-      const d = descMatch[1].trim();
-      if (d) setDescription(d.charAt(0).toUpperCase() + d.slice(1));
+    const { draft } = parseExpenseLocally(t);
+
+    setTotalInput(draft.totalMinor ? String(draft.totalMinor / 100) : "");
+    if (draft.description && draft.description !== "Expense") {
+      setDescription(draft.description);
     } else if (!description) {
-      // leave as-is
+      setDescription("");
     }
-    const names = [...t.matchAll(/\b(?:with|for|between|and)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g)]
-      .map((m) => m[1].trim())
-      .filter((n) => !/^(Dinner|Lunch|Breakfast|Food|Cab|Taxi|Uber|Ola|Hotel|Stay|Movie|Ticket|Grocery|Groceries|Expense|Ride|Me|I|You|Split|Paid)$/i.test(n));
-    if (names.length > 0) {
-      setPeople((prev) => {
-        const creator: Person = prev.find((p) => p.isCreator) ?? {
-          key: profile?.id ?? "me",
-          userId: profile?.id ?? null,
-          name: profile?.full_name ?? "You",
-          isCreator: true,
-          spokenName: null,
-          amountMinor: null,
-          candidates: [],
-          resolved: true,
-        };
-        const existing = prev.filter((p) => !p.isCreator);
-        const merged = [...existing];
-        for (const n of Array.from(new Set(names))) {
-          if (!merged.some((p) => p.name.toLowerCase() === n.toLowerCase())) {
-            merged.push({ key: `voice-${n.toLowerCase().replace(/\s+/g, "-")}`, userId: null, name: n, isCreator: false, spokenName: n, amountMinor: null, candidates: [], resolved: false });
-          }
-        }
-        return [creator, ...merged];
-      });
-    }
+    if (draft.category) setCategory(draft.category);
+    setMode(draft.splitMode === "unequal" ? "unequal" : "equal");
+
+    const spokenNames = draft.participants
+      .filter((participant) => !participant.isCreator)
+      .map((participant) => participant.name);
+
+    setPeople((prev) => {
+      const creator: Person = prev.find((p) => p.isCreator) ?? {
+        key: profile?.id ?? "me",
+        userId: profile?.id ?? null,
+        name: profile?.full_name ?? "You",
+        isCreator: true,
+        spokenName: null,
+        amountMinor: null,
+        candidates: [],
+        resolved: true,
+      };
+      const existing = new Map(
+        prev
+          .filter((p) => !p.isCreator)
+          .map((p) => [normalizeName(p.name), p] as const),
+      );
+      const next: Person[] = [creator];
+      const seen = new Set<string>();
+      for (const name of spokenNames) {
+        const key = normalizeName(name);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const previous = existing.get(key);
+        next.push(
+          previous ?? {
+            key: `spoken-${key}`,
+            userId: null,
+            name,
+            isCreator: false,
+            spokenName: name,
+            amountMinor: null,
+            candidates: [],
+            resolved: false,
+          },
+        );
+      }
+      return next;
+    });
   }, [profile, description]);
 
   const startListening = useCallback(
@@ -612,12 +742,14 @@ export default function VoiceExpenseFlow({
       const recognition = new Ctor();
       recognitionRef.current = recognition;
       finalRef.current = "";
+      liveRef.current = "";
+      errorRef.current = null;
       setInterim("");
       setTranscript("");
       setListening(true);
 
-      recognition.lang = lang;
-      recognition.continuous = false;
+      recognition.lang = langRef.current;
+      recognition.continuous = true;
       recognition.interimResults = true;
 
       recognition.onresult = (event) => {
@@ -631,12 +763,21 @@ export default function VoiceExpenseFlow({
         finalRef.current = finalText;
         const heard = finalText.trim();
         const live = `${finalText} ${interimText}`.trim();
+        liveRef.current = live;
         setTranscript(heard || live);
-        if (heard) speakText(`I heard: ${heard}`);
         setInterim(interimText);
+
         if (live) {
+          // If the spoken script is clearly another Indian language, remember
+          // it so the next utterance / TTS uses the right locale.
+          const detected = scriptToLang(live);
+          if (detected && detected !== langRef.current) {
+            langRef.current = detected;
+            setLang(detected);
+          }
+          // Live auto-fill: fill the draft as the user speaks while staying
+          // on the listen screen; the review opens when they stop talking.
           applyLocalTranscript(live);
-          setStep((s) => (s === "listen" ? "preview" : s));
         }
       };
 
@@ -649,6 +790,7 @@ export default function VoiceExpenseFlow({
           aborted: "",
         };
         const message = messages[event.error] ?? `Speech error: ${event.error}`;
+        errorRef.current = message || null;
         if (message) setError(message);
         setListening(false);
       };
@@ -656,8 +798,12 @@ export default function VoiceExpenseFlow({
       recognition.onend = () => {
         setListening(false);
         setInterim("");
-        const text = finalRef.current.trim();
-        if (text) void parseTranscript(text, correctionRef.current);
+        const text = (finalRef.current || liveRef.current).trim();
+        if (!text) return;
+        // A explicit error (permission, no mic, network) already told the user
+        // what happened; don't also try to parse an empty/partial transcript.
+        if (errorRef.current) return;
+        void parseTranscript(text, correctionRef.current);
       };
 
       try {
@@ -667,7 +813,7 @@ export default function VoiceExpenseFlow({
         setListening(false);
       }
     },
-    [lang, parseTranscript, applyLocalTranscript],
+    [parseTranscript, applyLocalTranscript],
   );
 
   const stopListening = useCallback(() => {
@@ -916,6 +1062,7 @@ export default function VoiceExpenseFlow({
 
       setCreated(bill);
       setStep("done");
+      speakText("Expense saved.", langRef.current);
 
       const yourShare =
         bill.participants.find((person) => person.user_id === profile.id)
@@ -929,6 +1076,7 @@ export default function VoiceExpenseFlow({
         amount: Math.round(bill.bill.bill_total_minor / 100),
         participantCount: bill.participants.length,
         yourShareMinor: yourShare,
+        synced: Boolean(bill.bill.synced),
       });
       showToast("Expense saved — participants notified");
     } catch (err) {
@@ -960,7 +1108,6 @@ export default function VoiceExpenseFlow({
   const close = useCallback(() => {
     recognitionRef.current?.abort();
     reset();
-    speakText("Expense saved.");
     onClose();
   }, [onClose, reset]);
 
@@ -1084,45 +1231,35 @@ export default function VoiceExpenseFlow({
 
                     {!transcript && !interim && !listening && (
                       <p className="home-scanflow-empty voice-hint">
-                        Try “We spent 1,800 rupees on lunch. Split equally between
-                        me, Ayesha and Sara.”
+                        {VOICE_HINT}
                       </p>
+                    )}
+
+                    {(totalInput || people.length > 1) && (
+                      <div className="voice-draft" aria-live="polite">
+                        {totalInput && (
+                          <span className="voice-draft-chip">
+                            {inr(toMinor(totalInput))}
+                          </span>
+                        )}
+                        {description && description !== "Expense" && (
+                          <span className="voice-draft-chip">{description}</span>
+                        )}
+                        {people.length > 1 && (
+                          <span className="voice-draft-chip">
+                            {people.length} people
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
-                  <div className="voice-lang-row">
-                    <label className="voice-lang">
-                      <span>Language</span>
-                      <select
-                        value={lang}
-                        onChange={(event) => setLang(event.target.value)}
-                      >
-                        <option value="en-IN">English (India)</option>
-                        <option value="hi-IN">हिन्दी (Hindi)</option>
-                        <option value="bn-IN">বাংলা (Bengali)</option>
-                        <option value="te-IN">తెలుగు (Telugu)</option>
-                        <option value="mr-IN">मराठी (Marathi)</option>
-                        <option value="ta-IN">தமிழ் (Tamil)</option>
-                        <option value="ur-IN">اردو (Urdu)</option>
-                        <option value="gu-IN">ગુજરાતી (Gujarati)</option>
-                        <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
-                        <option value="ml-IN">മലയാളം (Malayalam)</option>
-                        <option value="or-IN">ଓଡ଼ିଆ (Odia)</option>
-                        <option value="pa-IN">ਪੰਜਾਬੀ (Punjabi)</option>
-                        <option value="as-IN">অসমীয়া (Assamese)</option>
-                        <option value="mai-IN">मैथिली (Maithili)</option>
-                        <option value="sat-IN">ᱥᱟᱱᱛᱟᱲᱤ (Santali)</option>
-                        <option value="ks-IN">कॉशुर (Kashmiri)</option>
-                        <option value="ne-IN">नेपाली (Nepali)</option>
-                        <option value="kok-IN">कोंकणी (Konkani)</option>
-                        <option value="sd-IN">سنڌي (Sindhi)</option>
-                        <option value="doi-IN">डोगरी (Dogri)</option>
-                        <option value="mni-IN">মৈতৈলোন্ (Manipuri)</option>
-                        <option value="brx-IN">बोड़ो (Bodo)</option>
-                        <option value="sa-IN">संस्कृतम् (Sanskrit)</option>
-                        <option value="en-US">English (US)</option>
-                      </select>
-                    </label>
+                  <p className="voice-auto-lang">
+                    Listening in {LANG_LABEL[lang] ?? "English"} · switches
+                    automatically to the language you speak
+                  </p>
+
+                  <div className="voice-manual-row">
                     <button
                       type="button"
                       className="home-scanflow-link"
@@ -1138,17 +1275,6 @@ export default function VoiceExpenseFlow({
                       Chrome or Edge, or enter the expense manually.
                     </p>
                   )}
-
-                  <div className="home-scanflow-block">
-                    <div className="home-scanflow-block-head">
-                      <strong>What you can say</strong>
-                    </div>
-                    <ul className="voice-examples">
-                      {EXAMPLES.map((example) => (
-                        <li key={example}>“{example}”</li>
-                      ))}
-                    </ul>
-                  </div>
 
                   <p className="home-scan-hint">
                     Only the text is sent for understanding. Names and amounts are

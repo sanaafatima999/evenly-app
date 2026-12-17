@@ -8,7 +8,6 @@ import UpiAppPicker, { type UpiTarget } from "~/components/payments/UpiAppPicker
 import ScanSplitFlow from "~/components/split/ScanSplitFlow";
 import VoiceExpenseFlow from "~/components/split/VoiceExpenseFlow";
 import AnimatedUtilityIcon from "~/components/AnimatedUtilityIcon";
-import { getCategoryOptions, getOptionPerPerson, getOptionTotal, formatOptionSummary, type CategoryOption } from "~/data/categoryOptions";
 import {
   CARD_BY_KEY,
   SHOWCASE_CARDS,
@@ -30,9 +29,61 @@ type Split = {
   delta: number;
   peopleCount?: number;
   participants?: string[];
+  /** Per-person amounts in paise when the split is custom or non-trivial. */
+  shares?: { name: string; amountMinor: number }[];
+  splitMode?: "equal" | "custom";
+  /** Server id once synced across devices. */
+  serverId?: string;
   groupId?: string;
   groupName?: string;
 };
+
+/** Build the shares payload the sync API expects for a local split. */
+function buildSharesPayload(
+  split: Split,
+  totalMinor: number,
+): { name: string; amountMinor: number }[] {
+  if (split.shares && split.shares.length > 0) {
+    return split.shares.map((share) => ({
+      name: share.name,
+      amountMinor: share.amountMinor,
+    }));
+  }
+  const people = Math.max(
+    1,
+    split.peopleCount ?? split.participants?.length ?? 2,
+  );
+  const names =
+    split.participants && split.participants.length > 0
+      ? split.participants
+      : ["You", ...Array.from({ length: Math.max(0, people - 1) }, (_, i) => `Friend ${i + 1}`)];
+  const base = Math.floor(totalMinor / people);
+  const remainder = totalMinor % people;
+  return Array.from({ length: people }, (_, index) => ({
+    name: names[index] ?? (index === 0 ? "You" : `Friend ${index}`),
+    amountMinor: base + (index < remainder ? 1 : 0),
+  }));
+}
+
+/** Names for the other people in a split; blanks become "Friend N". */
+function parseSplitNames(peopleCount: number, input: string): string[] {
+  const othersCount = Math.max(0, Math.max(2, peopleCount) - 1);
+  const typed = input
+    .split(/[,\n]/)
+    .map((name) => name.trim().slice(0, 24))
+    .filter(Boolean);
+  return Array.from(
+    { length: othersCount },
+    (_, index) => typed[index] ?? `Friend ${index + 1}`,
+  );
+}
+
+/** Rupee text field to integer paise (0 for empty/invalid). */
+function minorFromInput(value: string): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.round(numeric * 100);
+}
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -283,14 +334,16 @@ export default function HomePage() {
   const [initials, setInitials] = useState(defaultInitials);
 
   const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
+  const splitsRef = useRef<Split[]>([]);
+  splitsRef.current = splits;
+  const syncReadyRef = useRef(false);
   const [sheetCard, setSheetCard] = useState<CategoryCard | null>(null);
   const [splitTitle, setSplitTitle] = useState("");
   const [splitAmount, setSplitAmount] = useState("");
-  const [splitStep, setSplitStep] = useState<1 | 2 | 3 | 4>(1);
-  const [budgetInput, setBudgetInput] = useState("");
+  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
   const [splitPeople, setSplitPeople] = useState(4);
-  const [selectedOption, setSelectedOption] = useState<CategoryOption | null>(null);
-  const [detailOption, setDetailOption] = useState<CategoryOption | null>(null);
+  const [splitNames, setSplitNames] = useState("");
+  const [customShares, setCustomShares] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [fabOpen, setFabOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -309,6 +362,8 @@ export default function HomePage() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [groups, setGroups] = useState<SplitGroup[]>([]);
+  const groupsRef = useRef<SplitGroup[]>([]);
+  groupsRef.current = groups;
   const [groupModal, setGroupModal] = useState<"create" | "join" | null>(null);
   const [groupName, setGroupName] = useState("");
   const [groupType, setGroupType] = useState("Friends");
@@ -372,38 +427,231 @@ export default function HomePage() {
     try { localStorage.setItem(GROUPS_KEY, JSON.stringify(next.slice(0, 30))); } catch {}
   }, []);
 
-  const createGroup = useCallback(() => {
+  /** Upload a local split to the sync backend (no-op in local-only mode). */
+  const pushSplit = useCallback(async (split: Split): Promise<Split | null> => {
+    if (!syncReadyRef.current) return null;
+    try {
+      const response = await fetch("/api/splits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: String(split.id),
+          title: split.title,
+          categoryKey: split.categoryKey,
+          amount: split.amount,
+          splitMode: split.splitMode ?? "equal",
+          groupId: split.groupId,
+          shares: buildSharesPayload(split, Math.round(split.amount * 100)),
+        }),
+      });
+      const json = await response.json().catch(() => null);
+      const serverId = json?.data?.split?.serverId as string | undefined;
+      if (!response.ok || !serverId) return null;
+      setSplits((previous) =>
+        previous.map((entry) =>
+          entry.id === split.id ? { ...entry, serverId } : entry,
+        ),
+      );
+      return { ...split, serverId };
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /** Record a manual settlement on the sync backend. */
+  const settleSplitOnServer = useCallback(
+    async (serverId: string, via: "upi" | "cash", appName?: string) => {
+      if (!syncReadyRef.current) return;
+      try {
+        await fetch(`/api/splits/${encodeURIComponent(serverId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "settle", via, appName }),
+        });
+      } catch {}
+    },
+    [],
+  );
+
+  const deleteSplitOnServer = useCallback(async (serverId: string) => {
+    if (!syncReadyRef.current) return;
+    try {
+      await fetch(`/api/splits/${encodeURIComponent(serverId)}`, {
+        method: "DELETE",
+      });
+    } catch {}
+  }, []);
+
+  // Cross-device sync: when the backend is configured and the user has a
+  // synced session cookie, upload anything local-only and pull the canonical
+  // groups/splits. Otherwise the app stays localStorage-only.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const healthResponse = await fetch("/api/health", { cache: "no-store" });
+        const health = await healthResponse.json().catch(() => null);
+        if (health?.data?.mode !== "sync") return;
+
+        const first = await fetch("/api/sync", { cache: "no-store" });
+        if (!first.ok) return; // not signed in to a synced account yet
+        const firstJson = await first.json().catch(() => null);
+        const firstData = firstJson?.data as
+          | { groups?: SplitGroup[]; splits?: Split[] }
+          | undefined;
+        if (!firstData || cancelled) return;
+
+        syncReadyRef.current = true;
+
+        // 1. Groups that only exist on this device.
+        const serverGroupIds = new Set(
+          (firstData.groups ?? []).map((group) => group.id),
+        );
+        const groupIdMap = new Map<string, string>();
+        for (const group of groupsRef.current) {
+          if (serverGroupIds.has(group.id)) continue;
+          try {
+            const response = await fetch("/api/groups", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: group.name, type: group.type }),
+            });
+            const json = await response.json().catch(() => null);
+            const created = json?.data as SplitGroup | undefined;
+            if (response.ok && created?.id) {
+              groupIdMap.set(group.id, created.id);
+              serverGroupIds.add(created.id);
+            }
+          } catch {}
+        }
+
+        // 2. Splits that only exist on this device.
+        for (const split of splitsRef.current) {
+          if (split.serverId || typeof split.id !== "number") continue;
+          try {
+            const mappedGroupId = split.groupId
+              ? groupIdMap.get(split.groupId) ??
+                (serverGroupIds.has(split.groupId) ? split.groupId : undefined)
+              : undefined;
+            await fetch("/api/splits", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                clientId: String(split.id),
+                title: split.title,
+                categoryKey: split.categoryKey,
+                amount: split.amount,
+                splitMode: split.splitMode ?? "equal",
+                groupId: mappedGroupId,
+                shares: buildSharesPayload(split, Math.round(split.amount * 100)),
+              }),
+            });
+          } catch {}
+        }
+
+        if (cancelled) return;
+
+        // 3. Pull the canonical state (only this user's own splits).
+        const after = await fetch("/api/sync", { cache: "no-store" });
+        const afterJson = await after.json().catch(() => null);
+        const data = afterJson?.data as
+          | { groups?: SplitGroup[]; splits?: Split[] }
+          | undefined;
+        if (!data || cancelled) return;
+        if (Array.isArray(data.groups)) {
+          setGroups(data.groups);
+          try {
+            localStorage.setItem(GROUPS_KEY, JSON.stringify(data.groups.slice(0, 30)));
+          } catch {}
+        }
+        if (Array.isArray(data.splits)) {
+          setSplits(data.splits);
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const createGroup = useCallback(async () => {
     const name = groupName.trim();
     if (!name) return;
+    if (syncReadyRef.current) {
+      try {
+        const response = await fetch("/api/groups", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, type: groupType }),
+        });
+        const json = await response.json().catch(() => null);
+        const created = json?.data as SplitGroup | undefined;
+        if (response.ok && created) {
+          saveGroups([created, ...groupsRef.current.filter((g) => g.id !== created.id)]);
+          setGroupModal(null);
+          setGroupName("");
+          showToast(`Group created. Code: ${created.code}`);
+          pushNotification("Group created", `${name} (${groupType}) · code ${created.code}`);
+          return;
+        }
+      } catch {}
+    }
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
     const g: SplitGroup = { id: Date.now().toString(), name, type: groupType, code, members: ["You"], createdAt: new Date().toISOString() };
-    const next = [g, ...groups];
+    const next = [g, ...groupsRef.current];
     saveGroups(next);
     setGroupModal(null);
     setGroupName("");
     showToast(`Group created. Code: ${code}`);
     pushNotification("Group created", `${name} (${groupType}) · code ${code}`);
-  }, [groupName, groupType, groups, saveGroups, showToast, pushNotification]);
+  }, [groupName, groupType, saveGroups, showToast, pushNotification]);
 
-  const joinGroup = useCallback(() => {
+  const joinGroup = useCallback(async () => {
     const raw = joinCode.trim();
+    if (!raw) return;
+    if (syncReadyRef.current) {
+      try {
+        const response = await fetch("/api/groups/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: raw }),
+        });
+        const json = await response.json().catch(() => null);
+        const joined = json?.data as SplitGroup | undefined;
+        if (response.ok && joined) {
+          saveGroups([
+            joined,
+            ...groupsRef.current.filter((g) => g.id !== joined.id),
+          ]);
+          setGroupModal(null);
+          setJoinCode("");
+          showToast(`Joined ${joined.name}.`);
+          pushNotification("Joined group", `Joined ${joined.name} using its invite code`);
+          return;
+        }
+        if (response.status === 404) {
+          showToast("No group found with that code.");
+          return;
+        }
+      } catch {}
+    }
     const m = raw.match(/[?&]join=([^&]+)/i) || raw.match(/\/join\/([^/?#]+)/i);
     const code = (m?.[1] ? decodeURIComponent(m[1]) : raw).trim().toUpperCase();
     if (!code) return;
-    const existing = groups.find((g) => g.code.toUpperCase() === code);
+    const existing = groupsRef.current.find((g) => g.code.toUpperCase() === code);
     if (existing) {
       showToast(`You already joined ${existing.name}.`);
       setGroupModal(null);
       return;
     }
     const g: SplitGroup = { id: Date.now().toString(), name: `Joined group ${code}`, type: "Group", code, members: ["You"], createdAt: new Date().toISOString() };
-    const next = [g, ...groups];
+    const next = [g, ...groupsRef.current];
     saveGroups(next);
     setGroupModal(null);
     setJoinCode("");
     showToast("Joined group with link/code.");
     pushNotification("Joined group", `Joined using code ${code}`);
-  }, [joinCode, groups, saveGroups, showToast, pushNotification]);
+  }, [joinCode, saveGroups, showToast, pushNotification]);
 
   const copyGroupLink = useCallback(async (code: string) => {
     const g = groups.find((x) => x.code.toUpperCase() === code.toUpperCase());
@@ -461,10 +709,12 @@ export default function HomePage() {
 
 
   const deleteSplit = useCallback((id: number) => {
+    const target = splitsRef.current.find((item) => item.id === id);
     setSplits((prev) => prev.filter((item) => item.id !== id));
+    if (target?.serverId) void deleteSplitOnServer(target.serverId);
     showToast("Split deleted");
     pushNotification("Split deleted", "A split was removed from your list.");
-  }, [showToast, pushNotification]);
+  }, [showToast, pushNotification, deleteSplitOnServer]);
 
   useEffect(
     () => () => {
@@ -522,14 +772,16 @@ export default function HomePage() {
     setSheetCard(card);
     setSplitTitle(DEFAULT_TITLES[card.key] ?? card.label);
     setSplitAmount("");
+    setSplitMode("equal");
+    setSplitPeople(2);
+    setSplitNames("");
+    setCustomShares({});
     setFabOpen(false);
   }, []);
 
   const closeSheet = useCallback(() => {
     setSheetCard(null);
-    setSplitStep(1);
-    setSelectedOption(null);
-    setDetailOption(null);
+    setCustomShares({});
   }, []);
 
   const closeSendMoney = useCallback(() => {
@@ -657,37 +909,93 @@ export default function HomePage() {
       event.preventDefault();
       if (!sheetCard) return;
 
-      const value = Math.round(Number(splitAmount));
-      if (!Number.isFinite(value) || value <= 0) return;
+      const totalMinor = minorFromInput(splitAmount);
+      if (totalMinor <= 0) {
+        showToast("Enter an amount greater than zero");
+        return;
+      }
 
       const people = Math.max(2, splitPeople);
-      const perPerson = Math.ceil(value / people);
-      const delta = Math.max(0, value - perPerson);
+      const others = parseSplitNames(people, splitNames);
+      const othersMinor = others.map((_, index) =>
+        minorFromInput(customShares[String(index)] ?? ""),
+      );
+      const othersSum = othersMinor.reduce((sum, value) => sum + value, 0);
+
+      let yourShareMinor: number;
+      let shares: { name: string; amountMinor: number }[];
+
+      if (splitMode === "custom") {
+        if (othersSum >= totalMinor) {
+          showToast("Other people's shares must be less than the total");
+          return;
+        }
+        yourShareMinor = totalMinor - othersSum;
+        shares = [
+          { name: "You", amountMinor: yourShareMinor },
+          ...others.map((name, index) => ({
+            name,
+            amountMinor: othersMinor[index],
+          })),
+        ];
+      } else {
+        // Equal split in paise; any leftover paise go to the first people so
+        // the shares always add up to the exact total.
+        const base = Math.floor(totalMinor / people);
+        const remainder = totalMinor % people;
+        const shareFor = (index: number) => base + (index < remainder ? 1 : 0);
+        yourShareMinor = shareFor(0);
+        shares = [
+          { name: "You", amountMinor: yourShareMinor },
+          ...others.map((name, index) => ({
+            name,
+            amountMinor: shareFor(index + 1),
+          })),
+        ];
+      }
+
+      const delta = Math.round((totalMinor - yourShareMinor) / 100);
+      const perPersonMinor = shares.length > 1 ? Math.max(...shares.map((s) => s.amountMinor)) : totalMinor;
       const title =
         splitTitle.trim() || DEFAULT_TITLES[sheetCard.key] || sheetCard.label;
 
       const newId = Date.now();
-      setSplits((previous) => [
-        {
-          id: newId,
-          title,
-          categoryKey: sheetCard.key,
-          amount: value,
-          meta: `You paid · split with ${people - 1} friends`,
-          delta,
-          peopleCount: people,
-          participants: ["You", ...Array.from({ length: Math.max(0, people - 1) }, (_, i) => `Friend ${i + 1}`)],
-        },
-        ...previous,
-      ]);
+      const newSplit: Split = {
+        id: newId,
+        title,
+        categoryKey: sheetCard.key,
+        amount: Math.round(totalMinor / 100),
+        meta:
+          splitMode === "custom"
+            ? `You paid · custom split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`
+            : `You paid · split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`,
+        delta,
+        peopleCount: people,
+        participants: ["You", ...others],
+        shares,
+        splitMode,
+      };
+      setSplits((previous) => [newSplit, ...previous]);
+      void pushSplit(newSplit);
       setSheetCard(null);
-      setSplitStep(1);
-      setSelectedOption(null);
-      showToast(`Split added — ${inr(perPerson)} per person`);
-      pushNotification("Split added", `${title} · ${inr(value)} total · ${inr(perPerson)}/person`);
-      setUpiTarget({ title, amount: perPerson, note: `Evenly: ${title}`, splitId: newId });
+      setCustomShares({});
+      showToast(
+        splitMode === "custom"
+          ? `Split added — your share ${inr(Math.round(yourShareMinor / 100))}`
+          : `Split added — ${inr(Math.round(perPersonMinor / 100))} per person`,
+      );
+      pushNotification(
+        "Split added",
+        `${title} · ${inr(Math.round(totalMinor / 100))} total · your share ${inr(Math.round(yourShareMinor / 100))}`,
+      );
+      setUpiTarget({
+        title,
+        amount: Math.max(1, Math.round((splitMode === "custom" ? yourShareMinor : perPersonMinor) / 100)),
+        note: `Evenly: ${title}`,
+        splitId: newId,
+      });
     },
-    [sheetCard, splitAmount, splitTitle, splitPeople, showToast, pushNotification],
+    [sheetCard, splitAmount, splitTitle, splitPeople, splitNames, customShares, splitMode, showToast, pushNotification, pushSplit],
   );
 
   const handleScanSplitCreated = useCallback(
@@ -697,6 +1005,7 @@ export default function HomePage() {
       amount: number;
       participantCount: number;
       yourShareMinor: number;
+      synced?: boolean;
     }) => {
       const friends = Math.max(0, summary.participantCount - 1);
       const newId = Date.now();
@@ -704,25 +1013,30 @@ export default function HomePage() {
         1,
         Math.round(summary.yourShareMinor > 0 ? summary.yourShareMinor / 100 : summary.amount / Math.max(1, summary.participantCount)),
       );
-      setSplits((previous) => [
-        {
-          id: newId,
-          title: summary.title,
-          categoryKey: "bills",
-          amount: summary.amount,
-          meta: `You paid · split with ${friends} ${
-            friends === 1 ? "friend" : "friends"
-          }`,
-          delta: Math.max(
-            0,
-            Math.round(summary.amount - summary.yourShareMinor / 100),
-          ),
-        },
-        ...previous,
-      ]);
+      const serverId =
+        summary.synced || summary.id.startsWith("spl_")
+          ? summary.id
+          : undefined;
+      const newSplit: Split = {
+        id: newId,
+        serverId,
+        title: summary.title,
+        categoryKey: "bills",
+        amount: summary.amount,
+        meta: `You paid · split with ${friends} ${
+          friends === 1 ? "friend" : "friends"
+        }`,
+        delta: Math.max(
+          0,
+          Math.round(summary.amount - summary.yourShareMinor / 100),
+        ),
+        peopleCount: Math.max(1, summary.participantCount),
+      };
+      setSplits((previous) => [newSplit, ...previous]);
+      if (!serverId) void pushSplit(newSplit);
       setUpiTarget({ title: summary.title, amount: yourShare, note: `Evenly: ${summary.title}`, splitId: newId });
     },
-    [],
+    [pushSplit],
   );
 
   const parsedAmount = Number(splitAmount);
@@ -1773,7 +2087,7 @@ export default function HomePage() {
                     <SheetArt />
                   </span>
                   <div className="home-sheet-heading">
-                    <span className="home-sheet-eyebrow">Plan &amp; Split</span>
+                    <span className="home-sheet-eyebrow">Add a split</span>
                     <h2 id="split-sheet-title" className="home-sheet-title">
                       {sheetCard.label}
                     </h2>
@@ -1783,237 +2097,202 @@ export default function HomePage() {
                   </button>
                 </div>
 
-                {splitStep === 1 && (() => {
-                  const budget = Number(budgetInput) || 0;
-                  const perPerson = splitPeople > 0 ? Math.ceil(budget / splitPeople) : 0;
+                {sheetCard && (() => {
+                  const people = Math.max(2, splitPeople);
+                  const others = parseSplitNames(people, splitNames);
+                  const totalMinor = minorFromInput(splitAmount);
+                  const othersMinor = others.map((_, index) =>
+                    minorFromInput(customShares[String(index)] ?? ""),
+                  );
+                  const othersSum = othersMinor.reduce((sum, value) => sum + value, 0);
+                  const equalBase = people > 0 ? Math.floor(totalMinor / people) : 0;
+                  const equalRemainder = people > 0 ? totalMinor % people : 0;
+                  const equalEach = Math.ceil(totalMinor / people);
+                  const equalYourShare = equalBase + (equalRemainder > 0 ? 1 : 0);
+                  const yourShareMinor =
+                    splitMode === "custom"
+                      ? Math.max(0, totalMinor - othersSum)
+                      : equalYourShare;
+                  const customValid =
+                    splitMode !== "custom" || (totalMinor > 0 && othersSum < totalMinor);
+                  const equalPreview = splitMode === "custom" ? yourShareMinor : equalEach;
                   return (
-                    <div className="home-sheet-form">
+                    <form className="home-sheet-form" onSubmit={handleAddSplit}>
                       <div className="home-sheet-preview" style={{ marginTop: 0 }}>
-                        <span>Set your budget and group size</span>
-                        <strong>{budget > 0 ? `Estimated per person: ${inr(perPerson)}` : "Enter a budget to see per-person cost"}</strong>
+                        <span>
+                          {people} {people === 1 ? "person" : "people"} ·{" "}
+                          {splitMode === "custom" ? "Custom split" : "Equal split"}
+                        </span>
+                        <strong>
+                          {totalMinor > 0
+                            ? `Your share ${inr(Math.round(equalPreview / 100))}`
+                            : "Enter the total amount to split"}
+                        </strong>
                       </div>
 
                       <label className="home-field">
-                        <span>What is your total budget? (₹)</span>
+                        <span>What was it for?</span>
+                        <input
+                          type="text"
+                          value={splitTitle}
+                          onChange={(event) => setSplitTitle(event.target.value)}
+                          placeholder="e.g. Dinner, cab, groceries"
+                          maxLength={48}
+                          required
+                        />
+                      </label>
+
+                      <label className="home-field">
+                        <span>Total amount</span>
                         <div className="home-amount-wrap">
                           <span className="home-amount-prefix" aria-hidden="true">₹</span>
-                          <input type="number" inputMode="numeric" min="1" step="1" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value)} placeholder="10000" />
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="1"
+                            step="0.01"
+                            value={splitAmount}
+                            onChange={(event) => setSplitAmount(event.target.value)}
+                            placeholder="0"
+                            required
+                          />
                         </div>
                       </label>
 
-                      <label className="home-field">
-                        <span>How many people are splitting?</span>
+                      <div className="home-field">
+                        <span>How many people are splitting? (including you)</span>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                          <button type="button" className="split-hub-stepper-btn" onClick={() => setSplitPeople((p) => Math.max(2, p - 1))} aria-label="Decrease">−</button>
-                          <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>{splitPeople}</span>
-                          <button type="button" className="split-hub-stepper-btn is-plus" onClick={() => setSplitPeople((p) => Math.min(20, p + 1))} aria-label="Increase">+</button>
+                          <button
+                            type="button"
+                            className="split-hub-stepper-btn"
+                            onClick={() => setSplitPeople((p) => Math.max(2, p - 1))}
+                            aria-label="Decrease people"
+                          >
+                            −
+                          </button>
+                          <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>
+                            {people}
+                          </span>
+                          <button
+                            type="button"
+                            className="split-hub-stepper-btn is-plus"
+                            onClick={() => setSplitPeople((p) => Math.min(20, p + 1))}
+                            aria-label="Increase people"
+                          >
+                            +
+                          </button>
                           <span style={{ fontSize: 13, color: "#7a6a5a" }}>people</span>
                         </div>
+                      </div>
+
+                      <label className="home-field">
+                        <span>Names of the others (optional)</span>
+                        <input
+                          type="text"
+                          value={splitNames}
+                          onChange={(event) => setSplitNames(event.target.value)}
+                          placeholder="e.g. Ayesha, Sara, Rohan"
+                          maxLength={140}
+                        />
                       </label>
 
-                      <button type="button" className="home-sheet-submit" disabled={!(budget > 0)} onClick={() => setSplitStep(2)}>
-                        Find options
-                      </button>
-                    </div>
-                  );
-                })()}
-
-                {splitStep === 2 && (() => {
-                  const budget = Number(budgetInput) || 0;
-                  const group = getCategoryOptions(sheetCard.key);
-                  const options = [...group.options]
-                    .map((opt) => {
-                      const total = getOptionTotal(opt, splitPeople);
-                      const perPerson = getOptionPerPerson(opt, splitPeople);
-                      const diff = Math.abs(total - budget);
-                      const fits = total <= budget * 1.15;
-                      return { opt, total, perPerson, diff, fits };
-                    })
-                    .sort((a, b) => (Number(b.fits) - Number(a.fits)) || (a.diff - b.diff) || (a.total - b.total));
-
-                  return (
-                    <div className="home-sheet-form" style={{ gap: 12 }}>
-                      <div className="home-sheet-preview" style={{ marginTop: 0 }}>
-                        <span>{group.label} options for {inr(budget)} · {splitPeople} people</span>
-                        <strong>Best matches shown first</strong>
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 380, overflowY: "auto", paddingRight: 2 }}>
-                        {options.map(({ opt, total, perPerson, fits }) => (
+                      <div>
+                        <p className="home-field" style={{ margin: "0 0 8px" }}>
+                          <span>How should it be split?</span>
+                        </p>
+                        <div className="home-split-tabs" role="tablist" aria-label="Split type">
                           <button
-                            key={opt.name + opt.subtitle}
                             type="button"
-                            onClick={() => { setDetailOption(opt); setSplitStep(4); }}
-                            className="split-hub-option"
-                            style={{ borderColor: fits ? "rgba(217,108,74,0.45)" : "rgba(26,18,8,0.08)", background: fits ? "#fff7f3" : "#fffaf6", padding: 10 }}
+                            role="tab"
+                            aria-selected={splitMode === "equal"}
+                            className={`home-split-tab${splitMode === "equal" ? " is-active" : ""}`}
+                            onClick={() => setSplitMode("equal")}
                           >
-                            <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
-                              {opt.imageUrl && (
-                                <img src={opt.imageUrl} alt={opt.name} loading="lazy" style={{ width: 96, height: 96, borderRadius: 14, objectFit: "cover", flex: "0 0 96px", background: "#f2e8df" }} />
-                              )}
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
-                                  <strong style={{ lineHeight: 1.25, fontSize: 14, color: "#1a1208" }}>{opt.name}</strong>
-                                  {opt.rating && <span style={{ fontSize: 11, color: "#7a5a2a", background: "#fff6df", padding: "4px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{opt.rating} {opt.ratingCount ? `(${opt.ratingCount})` : ""}</span>}
-                                </div>
-                                <p className="split-hub-option-sub" style={{ marginTop: 5 }}>{opt.subtitle}</p>
-                                {opt.detail && <p className="split-hub-option-sub" style={{ marginTop: 2 }}>{opt.detail}</p>}
-                                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
-                                  <span style={{ fontSize: 12, color: "#6b5a4a" }}>Total: <strong style={{ color: "#1a1208" }}>{inr(total)}</strong></span>
-                                  <span style={{ fontSize: 12, fontWeight: 800, color: "#d96c4a", background: "#fff1eb", padding: "6px 10px", borderRadius: 999 }}>{inr(perPerson)} / person</span>
-                                </div>
-                              </div>
-                            </div>
-                            <div style={{ marginTop: 8, fontSize: 11, color: "#9a6a52", fontWeight: 600 }}>View details & reviews →</div>
+                            Equal
                           </button>
-                        ))}
-
-                        <button
-                          type="button"
-                          className="split-hub-option"
-                          onClick={() => {
-                            const custom: CategoryOption = { name: "Custom amount", subtitle: "Your own place/vendor", detail: "Enter your own title and total", unitPrice: budget, pricingMode: "total", tier: "mid", badge: "Custom" };
-                            setSelectedOption(custom);
-                            setSplitTitle("");
-                            setSplitAmount(String(budget));
-                            setSplitStep(3);
-                          }}
-                        >
-                          <div className="split-hub-option-provider"><strong>Custom amount</strong><span className="split-hub-badge">Custom</span></div>
-                          <p className="split-hub-option-sub" style={{ marginTop: 6 }}>Enter your own price and title</p>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(26,18,8,0.06)" }}>
-                            <span style={{ fontSize: 12, color: "#6b5a4a" }}>Total for {splitPeople} people: <strong style={{ color: "#1a1208" }}>{inr(budget)}</strong></span>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: "#d96c4a", background: "#fff1eb", padding: "6px 10px", borderRadius: 999 }}>{inr(Math.ceil(budget / Math.max(1, splitPeople)))} / person</span>
-                          </div>
-                        </button>
-                      </div>
-
-                      <button type="button" className="home-filter-clear" onClick={() => setSplitStep(1)}>← Back</button>
-                    </div>
-                  );
-                })()}
-
-                {splitStep === 4 && detailOption && (() => {
-                  const total = getOptionTotal(detailOption, splitPeople);
-                  const perPerson = getOptionPerPerson(detailOption, splitPeople);
-                  return (
-                    <div className="home-sheet-form" style={{ gap: 12 }}>
-                      <button type="button" className="home-filter-clear" onClick={() => setSplitStep(2)} style={{ alignSelf: "flex-start" }}>← Back to options</button>
-
-                      <div style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(26,18,8,0.08)", background: "#fffaf6" }}>
-                        {detailOption.imageUrl && (
-                          <div style={{ position: "relative" }}>
-                            <img src={detailOption.imageUrl} alt={detailOption.name} style={{ width: "100%", height: 190, objectFit: "cover", display: "block" }} />
-                            {detailOption.rating && (
-                              <span style={{ position: "absolute", right: 12, bottom: 12, background: "rgba(26,18,8,0.72)", color: "#fff", padding: "6px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }}>
-                                {detailOption.rating} {detailOption.ratingCount ? `(${detailOption.ratingCount})` : ""}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <div style={{ padding: 14 }}>
-                          <h3 style={{ margin: 0, fontSize: 20, color: "#1a1208", fontFamily: "var(--font-display, Georgia, serif)" }}>{detailOption.name}</h3>
-                          <p style={{ margin: "6px 0 0", fontSize: 13, color: "#6b5a4a" }}>📍 {detailOption.address || detailOption.subtitle}</p>
-                          {detailOption.detail && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#6b5a4a" }}>🕒 {detailOption.detail}</p>}
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={splitMode === "custom"}
+                            className={`home-split-tab${splitMode === "custom" ? " is-active" : ""}`}
+                            onClick={() => setSplitMode("custom")}
+                          >
+                            Custom amounts
+                          </button>
                         </div>
                       </div>
 
-                      {detailOption.amenities && detailOption.amenities.length > 0 && (
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                          {detailOption.amenities.map((a) => (
-                            <span key={a} style={{ fontSize: 11, padding: "7px 10px", borderRadius: 999, background: "#fff1eb", color: "#8a4a32", border: "1px solid rgba(217,108,74,0.12)" }}>{a}</span>
-                          ))}
-                        </div>
-                      )}
-
-                      {detailOption.description && (
-                        <div style={{ background: "#fffaf6", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 14, padding: 14 }}>
-                          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#7a6a5a", textTransform: "uppercase", letterSpacing: ".04em" }}>About</p>
-                          <p style={{ margin: "8px 0 0", fontSize: 14, color: "#4f4339", lineHeight: 1.6 }}>{detailOption.description}</p>
-                        </div>
-                      )}
-
-                      {detailOption.reviews && detailOption.reviews.length > 0 && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#7a6a5a", textTransform: "uppercase", letterSpacing: ".04em" }}>Guest reviews</p>
-                          {detailOption.reviews.map((r) => (
-                            <div key={r.name + r.date} style={{ background: "#fffaf6", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 14, padding: 14 }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-                                <strong style={{ fontSize: 13, color: "#1a1208" }}>{r.name}</strong>
-                                <span style={{ fontSize: 12, color: "#2f6a4f", fontWeight: 700 }}>{r.rating}</span>
+                      {splitMode === "custom" ? (
+                        <div className="home-scanflow-block">
+                          <div className="home-scanflow-block-head">
+                            <strong>Each person&apos;s share</strong>
+                            <span
+                              className={`home-scanflow-reconcile${
+                                totalMinor > 0 && othersSum < totalMinor ? " is-ok" : " is-off"
+                              }`}
+                            >
+                              {totalMinor > 0
+                                ? othersSum < totalMinor
+                                  ? `Your share ${inr(Math.round((totalMinor - othersSum) / 100))}`
+                                  : "Shares exceed the total"
+                                : "Enter a total first"}
+                            </span>
+                          </div>
+                          <div className="home-share-row">
+                            <span>
+                              You
+                              <em className="home-person-you">you</em>
+                            </span>
+                            <strong>{inr(Math.round(yourShareMinor / 100))}</strong>
+                          </div>
+                          {others.map((name, index) => (
+                            <div key={`${name}-${index}`} className="home-share-row">
+                              <span>{name}</span>
+                              <div className="home-amount-wrap">
+                                <span className="home-amount-prefix" aria-hidden="true">₹</span>
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  min="0"
+                                  step="0.01"
+                                  value={customShares[String(index)] ?? ""}
+                                  onChange={(event) =>
+                                    setCustomShares((previous) => ({
+                                      ...previous,
+                                      [String(index)]: event.target.value,
+                                    }))
+                                  }
+                                  placeholder="0.00"
+                                  aria-label={`${name}'s share`}
+                                />
                               </div>
-                              <p style={{ margin: "4px 0 0", fontSize: 11, color: "#8a7a6a" }}>{r.date}</p>
-                              <p style={{ margin: "8px 0 0", fontSize: 13, color: "#4f4339", lineHeight: 1.55 }}>&ldquo;{r.quote}&rdquo;</p>
                             </div>
                           ))}
                         </div>
+                      ) : (
+                        <div className="home-sheet-preview">
+                          <span>
+                            Split equally between you and {others.length}{" "}
+                            {others.length === 1 ? "other" : "others"}
+                          </span>
+                          <strong>
+                            {totalMinor > 0
+                              ? `${inr(Math.round(equalEach / 100))} each`
+                              : "Each person pays an equal share"}
+                          </strong>
+                        </div>
                       )}
 
-                      <div style={{ position: "sticky", bottom: 0, background: "linear-gradient(180deg, rgba(255,248,242,0.92), #fff8f2 30%)", paddingTop: 10, marginTop: 4 }}>
-                        <div className="home-sheet-preview" style={{ marginTop: 0 }}>
-                          <span>Total for {splitPeople} people: {inr(total)}</span>
-                          <strong>Your split: {inr(perPerson)} / person</strong>
-                        </div>
-                        <button
-                          type="button"
-                          className="home-sheet-submit"
-                          onClick={() => {
-                            setSelectedOption(detailOption);
-                            setSplitTitle(formatOptionSummary(detailOption, splitPeople));
-                            setSplitAmount(String(total));
-                            setSplitStep(3);
-                          }}
-                        >
-                          Select &amp; Split This
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {splitStep === 3 && (
-                  <form className="home-sheet-form" onSubmit={handleAddSplit}>
-                    <div className="home-sheet-preview" style={{ marginTop: 0 }}>
-                      <span>{selectedOption?.name || "Selected option"}</span>
-                      <strong>{inr(Math.ceil((Number(splitAmount) || 0) / Math.max(1, splitPeople)))} / person for {splitPeople} people</strong>
-                    </div>
-
-                    <label className="home-field">
-                      <span>What was it for?</span>
-                      <input type="text" value={splitTitle} onChange={(event) => setSplitTitle(event.target.value)} placeholder="e.g. Taj Mahal tickets" maxLength={40} required />
-                    </label>
-
-                    <label className="home-field">
-                      <span>Total amount</span>
-                      <div className="home-amount-wrap">
-                        <span className="home-amount-prefix" aria-hidden="true">₹</span>
-                        <input type="number" inputMode="decimal" min="1" step="1" value={splitAmount} onChange={(event) => setSplitAmount(event.target.value)} placeholder="0" required />
-                      </div>
-                    </label>
-
-                    <label className="home-field">
-                      <span>Split between (people)</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                        <button type="button" className="split-hub-stepper-btn" onClick={() => setSplitPeople((p) => Math.max(2, p - 1))} aria-label="Decrease">−</button>
-                        <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>{splitPeople}</span>
-                        <button type="button" className="split-hub-stepper-btn is-plus" onClick={() => setSplitPeople((p) => Math.min(20, p + 1))} aria-label="Increase">+</button>
-                        <span style={{ fontSize: 13, color: "#7a6a5a" }}>people</span>
-                      </div>
-                    </label>
-
-                    <div className="home-sheet-preview">
-                      <span>Split equally with you + {Math.max(0, splitPeople - 1)} others</span>
-                      <strong>{(Number(splitAmount) || 0) > 0 ? `${inr(Math.ceil((Number(splitAmount) || 0) / Math.max(1, splitPeople)))} each` : "Each person pays an equal share"}</strong>
-                    </div>
-
-                    <div style={{ display: "flex", gap: 10 }}>
-                      <button type="button" className="home-filter-clear" onClick={() => setSplitStep(2)} style={{ flex: 1 }}>Back</button>
-                      <button type="submit" className="home-sheet-submit" disabled={!(Number(splitAmount) > 0)} style={{ flex: 2 }}>
+                      <button
+                        type="submit"
+                        className="home-sheet-submit"
+                        disabled={totalMinor <= 0 || !customValid}
+                      >
                         Add split
                       </button>
-                    </div>
-                  </form>
-                )}
+                    </form>
+                  );
+                })()}
               </motion.div>
             </motion.div>
           )}
@@ -2034,6 +2313,7 @@ export default function HomePage() {
           }
           const id = target.splitId;
           const label = via === "cash" ? "paid cash" : appName ? `paid via ${appName}` : "paid via UPI app";
+          const synced = splitsRef.current.find((x) => x.id === id);
           setSplits((prev) =>
             prev.map((x) =>
               x.id === id
@@ -2041,6 +2321,9 @@ export default function HomePage() {
                 : x,
             ),
           );
+          if (synced?.serverId) {
+            void settleSplitOnServer(synced.serverId, via, appName);
+          }
           pushNotification(
             "Recorded as paid",
             `${target.title} recorded as ${via === "cash" ? "paid in cash" : "paid via UPI"}.`,
@@ -2113,6 +2396,7 @@ export default function HomePage() {
                           groupName: selectedGroup.name,
                         };
                         setSplits((prev) => [split, ...prev]);
+                        void pushSplit(split);
                         pushNotification("Group split added", `${selectedGroup.name} · ${inr(amt)} split between ${count} people.`);
                         showToast("Split added.");
                         setGroupAmount("");
