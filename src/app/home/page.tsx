@@ -349,6 +349,7 @@ export default function HomePage() {
   const groupsRef = useRef<SplitGroup[]>([]);
   groupsRef.current = groups;
   const [groupModal, setGroupModal] = useState<"create" | "join" | null>(null);
+  const [createdGroup, setCreatedGroup] = useState<{ name: string; code: string } | null>(null);
   const [groupName, setGroupName] = useState("");
   const [groupType, setGroupType] = useState("Friends");
   const [joinCode, setJoinCode] = useState("");
@@ -625,10 +626,10 @@ export default function HomePage() {
         const created = json?.data as SplitGroup | undefined;
         if (response.ok && created) {
           saveGroups([created, ...groupsRef.current.filter((g) => g.id !== created.id)]);
-          setGroupModal(null);
           setGroupName("");
+          setCreatedGroup({ name: created.name, code: created.code });
           showToast(`Group created. Code: ${created.code}`);
-          pushNotification("Group created", `${name} (${groupType}) Â· code ${created.code}`);
+          pushNotification("Group created", `${created.name} (${groupType}) · code ${created.code}`);
           return;
         }
       } catch {}
@@ -637,10 +638,10 @@ export default function HomePage() {
     const g: SplitGroup = { id: Date.now().toString(), name, type: groupType, code, members: ["You"], createdAt: new Date().toISOString() };
     const next = [g, ...groupsRef.current];
     saveGroups(next);
-    setGroupModal(null);
     setGroupName("");
+    setCreatedGroup({ name, code });
     showToast(`Group created. Code: ${code}`);
-    pushNotification("Group created", `${name} (${groupType}) Â· code ${code}`);
+    pushNotification("Group created", `${name} (${groupType}) · code ${code}`);
   }, [groupName, groupType, saveGroups, showToast, pushNotification]);
 
   const joinGroup = useCallback(async () => {
@@ -2852,18 +2853,56 @@ export default function HomePage() {
 
       <AnimatePresence>
         {groupModal && (
-          <motion.div className="home-sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => { if (e.target === e.currentTarget) setGroupModal(null); }}>
+          <motion.div className="home-sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => { if (e.target === e.currentTarget) { setGroupModal(null); setCreatedGroup(null); } }}>
             <motion.div className="home-sheet" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 32 }} role="dialog" aria-modal="true">
               <span className="home-sheet-grip" aria-hidden="true" />
               <div className="home-sheet-head">
                 <div className="home-sheet-heading">
                   <span className="home-sheet-eyebrow">Group</span>
-                  <h2 className="home-sheet-title">{groupModal === "create" ? "Create a group" : "Join with a link"}</h2>
+                  <h2 className="home-sheet-title">{groupModal === "create" ? (createdGroup ? "Group created" : "Create a group") : "Join with a link"}</h2>
                 </div>
-                <button type="button" className="home-sheet-close" onClick={() => setGroupModal(null)} aria-label="Close"><CloseIcon /></button>
+                <button type="button" className="home-sheet-close" onClick={() => { setGroupModal(null); setCreatedGroup(null); }} aria-label="Close"><CloseIcon /></button>
               </div>
 
               {groupModal === "create" ? (
+                createdGroup ? (
+                  <div className="home-sheet-form">
+                    <p style={{ margin: 0, fontSize: 14, color: "#1a1208", fontWeight: 600 }}>{createdGroup.name}</p>
+                    <p style={{ margin: 0, fontSize: 13, color: "#6b5a4a", lineHeight: 1.5 }}>
+                      Share this link or code so people can join this group.
+                    </p>
+                    <label className="home-field">
+                      <span>Group code</span>
+                      <input type="text" value={createdGroup.code} readOnly />
+                    </label>
+                    <label className="home-field">
+                      <span>Shareable link</span>
+                      <input
+                        type="text"
+                        readOnly
+                        value={typeof window !== "undefined" ? `${window.location.origin}/home?join=${encodeURIComponent(createdGroup.code)}` : `/home?join=${encodeURIComponent(createdGroup.code)}`}
+                      />
+                    </label>
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <button type="button" className="home-sheet-submit" onClick={() => void copyGroupLink(createdGroup.code)}>Copy link</button>
+                      <button
+                        type="button"
+                        className="home-filter-clear"
+                        style={{ padding: "12px 14px" }}
+                        onClick={async () => {
+                          const link = `${window.location.origin}/home?join=${encodeURIComponent(createdGroup.code)}`;
+                          if (navigator.share) {
+                            try { await navigator.share({ title: createdGroup.name, text: `Join my Evenly group: ${createdGroup.name}`, url: link }); return; } catch {}
+                          }
+                          await copyGroupLink(createdGroup.code);
+                        }}
+                      >
+                        Share
+                      </button>
+                    </div>
+                    <button type="button" className="home-filter-clear" style={{ padding: "10px 12px", alignSelf: "flex-start" }} onClick={() => { setGroupModal(null); setCreatedGroup(null); }}>Done</button>
+                  </div>
+                ) : (
                 <div className="home-sheet-form">
                   <label className="home-field">
                     <span>Group name</span>
@@ -2881,6 +2920,7 @@ export default function HomePage() {
                   <p style={{ margin: 0, fontSize: 12, color: "#7a6a5a" }}>We&apos;ll create a shareable link/code so people can join.</p>
                   <button type="button" className="home-sheet-submit" disabled={!groupName.trim()} onClick={createGroup}>Create group</button>
                 </div>
+                )
               ) : (
                 <div className="home-sheet-form">
                   <label className="home-field">
