@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isSyncMode } from "~/lib/sync-mode";
 
 type LocalUser = { name?: string; email: string; phone?: string; password: string };
 
@@ -24,6 +25,7 @@ function persistLocalSession(profile: { email: string; name?: string; phone?: st
       localStorage.removeItem("evenly-groups");
       localStorage.removeItem("evenly-notifications");
       localStorage.removeItem("evenly-contacts");
+      localStorage.removeItem("evenly-contacts-permission");
     }
     localStorage.setItem("evenly-local-owner", profile.email.trim());
   } catch {}
@@ -54,26 +56,28 @@ export default function SignInPage() {
     try {
       setSubmitting(true);
 
-      // 1. Try the cross-device sync account first.
+      // 1. Try the cross-device sync account first (skipped in frontend-only mode).
       let serverMessage: string | null = null;
-      try {
-        const response = await fetch("/api/auth/signin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim(), password }),
-        });
-        const json = await response.json().catch(() => null);
-        if (response.ok && json?.data?.user) {
-          const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
-          persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name, phone: profile.phone ?? undefined });
-          router.replace("/onboarding");
-          return;
+      if (await isSyncMode()) {
+        try {
+          const response = await fetch("/api/auth/signin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email.trim(), password }),
+          });
+          const json = await response.json().catch(() => null);
+          if (response.ok && json?.data?.user) {
+            const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
+            persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name, phone: profile.phone ?? undefined });
+            router.replace("/onboarding");
+            return;
+          }
+          if (response.status !== 503 && response.status !== 404) {
+            serverMessage = json?.error?.message ?? "Invalid email or password.";
+          }
+        } catch {
+          // Offline or no network — fall back to the on-device account below.
         }
-        if (response.status !== 503 && response.status !== 404) {
-          serverMessage = json?.error?.message ?? "Invalid email or password.";
-        }
-      } catch {
-        // Offline or no network — fall back to the on-device account below.
       }
 
       // 2. Local-only mode / account created on this device before sync.

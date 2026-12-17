@@ -786,11 +786,14 @@ export default function HomePage() {
     error: contactsError,
     canUsePicker: canUseContactPicker,
     pickerDenied: contactsPickerDenied,
+    consentGiven: contactsConsentGiven,
+    grantAndSync: grantAndSyncContacts,
     syncDevice: syncDeviceContacts,
     importContacts,
   } = usePayContacts();
   const contactFileRef = useRef<HTMLInputElement | null>(null);
   const contactsPickerReady = canUseContactPicker && !contactsPickerDenied;
+  const [contactConsentOpen, setContactConsentOpen] = useState(false);
 
   // Read the greeting name on the client (after mount) so the prerendered
   // shell stays stable and never invents a name when none is stored.
@@ -899,12 +902,25 @@ export default function HomePage() {
   const closePayeePicker = useCallback(() => setPayeeService(null), []);
 
   const handleSyncContacts = useCallback(async () => {
-    if (contactsPickerReady) {
-      await syncDeviceContacts();
+    if (!contactsPickerReady) {
+      contactFileRef.current?.click();
       return;
     }
-    contactFileRef.current?.click();
-  }, [contactsPickerReady, syncDeviceContacts]);
+    // Ask for permission inside Evenly first; only the "Allow & sync" tap
+    // opens the phone's contact picker.
+    if (!contactsConsentGiven) {
+      setContactConsentOpen(true);
+      return;
+    }
+    const saved = await syncDeviceContacts();
+    if (saved) showToast("Contacts synced.");
+  }, [contactsPickerReady, contactsConsentGiven, syncDeviceContacts, showToast]);
+
+  const handleAllowContacts = useCallback(async () => {
+    setContactConsentOpen(false);
+    const saved = await grantAndSyncContacts();
+    if (saved) showToast("Contacts synced.");
+  }, [grantAndSyncContacts, showToast]);
 
   const handleContactFile = useCallback(
     async (file: File | null) => {
@@ -1268,8 +1284,13 @@ export default function HomePage() {
             style={{ padding: "8px 12px" }}
             onClick={() => void handleSyncContacts()}
             disabled={contactsSyncing}
+            aria-expanded={!contactsConsentGiven ? contactConsentOpen : undefined}
           >
-            {contactsSyncing ? "Syncing…" : "Sync phone contacts"}
+            {contactsSyncing
+              ? "Syncing…"
+              : contactsConsentGiven
+                ? "Sync phone contacts"
+                : "Sync contacts"}
           </button>
         ) : (
           <button
@@ -1279,7 +1300,11 @@ export default function HomePage() {
             onClick={() => contactFileRef.current?.click()}
             disabled={contactsSyncing}
           >
-            {contactsSyncing ? "Importing…" : "Import .vcf file"}
+            {contactsSyncing
+              ? "Importing…"
+              : canUseContactPicker
+                ? "Import .vcf file"
+                : "Sync contacts (.vcf)"}
           </button>
         )}
         {contactsPickerReady && (
@@ -1294,6 +1319,55 @@ export default function HomePage() {
           </button>
         )}
       </div>
+      {contactsPickerReady && !contactsConsentGiven && contactConsentOpen && (
+        <div
+          role="region"
+          aria-label="Contacts permission"
+          style={{
+            padding: "10px 12px",
+            borderRadius: 12,
+            background: "#fff8ef",
+            border: "1px solid rgba(138,90,26,0.18)",
+            fontSize: 12,
+            color: "#4a3728",
+            lineHeight: 1.5,
+          }}
+        >
+          <p style={{ margin: "0 0 4px", fontWeight: 700 }}>
+            Allow Evenly to access your contacts?
+          </p>
+          <p style={{ margin: "0 0 8px" }}>
+            We open your phone&apos;s contact picker so you choose what to share,
+            then find friends already on Evenly. Phone numbers are hashed before
+            they are stored and never kept raw.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="home-filter-clear"
+              style={{ padding: "8px 12px" }}
+              onClick={() => void handleAllowContacts()}
+              disabled={contactsSyncing}
+            >
+              {contactsSyncing ? "Syncing…" : "Allow & sync contacts"}
+            </button>
+            <button
+              type="button"
+              className="home-filter-clear"
+              style={{ padding: "8px 12px" }}
+              onClick={() => setContactConsentOpen(false)}
+              disabled={contactsSyncing}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
+      {!canUseContactPicker && (
+        <p style={{ margin: 0, fontSize: 11, color: "#7a6a5a", lineHeight: 1.45 }}>
+          This browser can&apos;t open your phone&apos;s contact list directly. Import a .vcf file exported from your Contacts app.
+        </p>
+      )}
       {contactsPickerDenied && (
         <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
           Contacts access is blocked in this browser. Import a .vcf file, or allow contacts in your browser&apos;s site settings.
@@ -1326,10 +1400,6 @@ export default function HomePage() {
           <span className="home-orb home-orb--one" />
           <span className="home-orb home-orb--two" />
         </div>
-        <div className="home-airplane" aria-hidden="true">
-          <span className="home-airplane-emoji">✈️</span>
-        </div>
-
         <div className="home-inner">
           <header className="home-header">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>

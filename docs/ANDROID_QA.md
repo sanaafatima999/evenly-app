@@ -116,9 +116,11 @@ Requires `"mode":"sync"` from `/api/health`.
 - [ ] Equal split with an odd amount (e.g. ₹100 among 3): shares add up to
       exactly ₹100, and the saved split shows the right delta.
 - [ ] Scan flow opens the camera (or shows the manual fallback when denied).
-- [ ] Contacts: "Sync contacts" uses the real device contact picker (or a
-      `.vcf` import fallback); after denying, the app does not prompt again and
-      shows the blocked note with the `.vcf` import option. With sync enabled,
-      imported contacts show which friends are already on Evenly, and the
-      Payee list lists registered friends first.
+- [ ] Contacts: tapping "Sync contacts" first shows Evenly's permission card
+      ("Allow Evenly to access your contacts?"); only "Allow & sync contacts"
+      opens the real device contact picker (or the `.vcf` import fallback when
+      the picker is unsupported). After denying, the app does not prompt again
+      and shows the blocked note with the `.vcf` import option. With sync
+      enabled, imported contacts show which friends are already on Evenly, and
+      the Payee list lists registered friends first.
 - [ ] Alerts bell shows notifications; no pop-up dialogs appear on home.

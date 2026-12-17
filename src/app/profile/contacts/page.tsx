@@ -14,12 +14,20 @@ export default function ContactsPage() {
     error,
     canUsePicker,
     pickerDenied,
+    consentGiven,
+    grantAndSync,
     syncDevice,
     importContacts,
     reload,
   } = usePayContacts();
   const pickerReady = canUsePicker && !pickerDenied;
   const [filter, setFilter] = useState("");
+  const [consentOpen, setConsentOpen] = useState(false);
+  const secondaryBtnStyle = {
+    background: "transparent",
+    color: "#1a1208",
+    border: "1px solid rgba(26,18,8,0.14)",
+  } as const;
 
   const filtered = contacts.filter((c) =>
     c.name.toLowerCase().includes(filter.toLowerCase().trim()),
@@ -56,10 +64,14 @@ export default function ContactsPage() {
             <button
               type="button"
               className="profile-save-btn"
-              onClick={syncDevice}
+              onClick={() => {
+                if (consentGiven) void syncDevice();
+                else setConsentOpen(true);
+              }}
               disabled={syncing}
+              aria-expanded={!consentGiven ? consentOpen : undefined}
             >
-              {syncing ? "Syncing…" : "Sync device contacts"}
+              {syncing ? "Syncing…" : consentGiven ? "Sync contacts again" : "Sync contacts"}
             </button>
           ) : (
             <button
@@ -68,18 +80,62 @@ export default function ContactsPage() {
               onClick={handleVcfImport}
               disabled={syncing}
             >
-              {syncing ? "Importing…" : "Import .vcf file"}
+              {syncing ? "Importing…" : canUsePicker ? "Import .vcf file" : "Sync contacts (.vcf)"}
             </button>
           )}
           {pickerReady && (
-            <button type="button" className="profile-save-btn" style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.14)" }} onClick={handleVcfImport} disabled={syncing}>
+            <button type="button" className="profile-save-btn" style={secondaryBtnStyle} onClick={handleVcfImport} disabled={syncing}>
               Import .vcf
             </button>
           )}
-          <button type="button" className="profile-save-btn" style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.14)" }} onClick={() => void reload()} disabled={syncing}>
+          <button type="button" className="profile-save-btn" style={secondaryBtnStyle} onClick={() => void reload()} disabled={syncing}>
             Refresh
           </button>
         </div>
+
+        {pickerReady && !consentGiven && consentOpen && (
+          <div
+            className="profile-note is-info"
+            role="region"
+            aria-label="Contacts permission"
+            style={{ marginTop: 12 }}
+          >
+            <p style={{ margin: "0 0 6px", fontWeight: 700 }}>
+              Allow Evenly to access your contacts?
+            </p>
+            <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}>
+              Evenly opens your phone&apos;s contact picker so you choose which contacts to share, then finds friends already on Evenly. Phone numbers are hashed before they are stored and never kept raw.
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="profile-save-btn"
+                onClick={() => {
+                  setConsentOpen(false);
+                  void grantAndSync();
+                }}
+                disabled={syncing}
+              >
+                {syncing ? "Syncing…" : "Allow & sync contacts"}
+              </button>
+              <button
+                type="button"
+                className="profile-save-btn"
+                style={secondaryBtnStyle}
+                onClick={() => setConsentOpen(false)}
+                disabled={syncing}
+              >
+                Not now
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!canUsePicker && (
+          <p className="profile-note is-info" role="status" style={{ marginTop: 10 }}>
+            This browser can&apos;t open your phone&apos;s contact list directly. Export contacts as a .vcf file from your Contacts app and import it above.
+          </p>
+        )}
 
         {pickerDenied && (
           <p className="profile-note is-info" role="status" style={{ marginTop: 10 }}>

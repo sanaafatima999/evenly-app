@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isSyncMode } from "~/lib/sync-mode";
 
 type LocalUser = { name?: string; email: string; phone?: string; password: string };
 function getUsers(): LocalUser[] { try { return JSON.parse(localStorage.getItem("evenly-users") || "[]"); } catch { return []; } }
@@ -18,6 +19,7 @@ function persistLocalSession(profile: { email: string; name?: string; phone?: st
       localStorage.removeItem("evenly-groups");
       localStorage.removeItem("evenly-notifications");
       localStorage.removeItem("evenly-contacts");
+      localStorage.removeItem("evenly-contacts-permission");
     }
     localStorage.setItem("evenly-local-owner", profile.email.trim());
   } catch {}
@@ -55,26 +57,28 @@ export default function SignUpPage() {
     try {
       setSubmitting(true);
 
-      // 1. Try the cross-device sync backend first.
-      try {
-        const response = await fetch("/api/auth/signup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim(), password }),
-        });
-        const json = await response.json().catch(() => null);
-        if (response.ok && json?.data?.user) {
-          const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
-          persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name ?? name.trim(), phone: profile.phone ?? phone.trim() });
-          router.replace("/onboarding");
-          return;
+      // 1. Try the cross-device sync backend first (skipped in frontend-only mode).
+      if (await isSyncMode()) {
+        try {
+          const response = await fetch("/api/auth/signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim(), password }),
+          });
+          const json = await response.json().catch(() => null);
+          if (response.ok && json?.data?.user) {
+            const profile = json.data.user as { email?: string; name?: string; phone?: string | null };
+            persistLocalSession({ email: profile.email ?? email.trim(), name: profile.name ?? name.trim(), phone: profile.phone ?? phone.trim() });
+            router.replace("/onboarding");
+            return;
+          }
+          if (response.status !== 503 && response.status !== 404) {
+            setError(json?.error?.message ?? "Could not create account.");
+            return;
+          }
+        } catch {
+          // Offline — fall through to the local-only account below.
         }
-        if (response.status !== 503 && response.status !== 404) {
-          setError(json?.error?.message ?? "Could not create account.");
-          return;
-        }
-      } catch {
-        // Offline — fall through to the local-only account below.
       }
 
       // 2. Local-only fallback.

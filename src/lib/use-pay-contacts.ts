@@ -5,6 +5,7 @@ import {
   getContactPicker,
   type DeviceContact,
 } from "~/lib/device-contacts";
+import { isSyncMode } from "~/lib/sync-mode";
 
 export interface PayContact {
   key: string;
@@ -44,6 +45,7 @@ export type ContactStatus = "loading" | "ready" | "error";
 
 const LOCAL_CONTACTS_KEY = "evenly-contacts";
 const PERMISSION_KEY = "evenly-contacts-denied";
+const CONSENT_KEY = "evenly-contacts-permission";
 const MAX_LOCAL_CONTACTS = 2000;
 
 export function initialsFor(name: string): string {
@@ -107,14 +109,74 @@ function writeLocalRecords(records: LocalContactRecord[]) {
   } catch {}
 }
 
-function localRecordsToRows(records: LocalContactRecord[]): ContactRow[] {
-  return records.map((record) => ({
-    id: record.id,
-    name: record.name,
-    phone_last4: record.phoneLast4,
-    matched_user_id: null,
-    matched: null,
-  }));
+type LocalAccount = {
+  name?: string;
+  email?: string;
+  phone?: string;
+};
+
+function readLocalAccounts(): LocalAccount[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem("evenly-users") || "[]");
+    return Array.isArray(parsed) ? (parsed as LocalAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function currentLocalEmail(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = localStorage.getItem("evenly-session");
+    const session = raw ? (JSON.parse(raw) as { email?: string }) : null;
+    return (
+      session?.email?.trim().toLowerCase() ||
+      localStorage.getItem("evenly-local-owner")?.trim().toLowerCase() ||
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Frontend-only mode: match imported contact hashes against accounts stored on
+ * this device (never raw numbers), so friends who signed up here show as
+ * "On Evenly" in the payee list.
+ */
+async function localRecordsToRows(
+  records: LocalContactRecord[],
+): Promise<ContactRow[]> {
+  const owner = currentLocalEmail();
+  const accountsByHash = new Map<string, LocalAccount>();
+  for (const account of readLocalAccounts()) {
+    if (!account.phone) continue;
+    if ((account.email ?? "").trim().toLowerCase() === owner) continue;
+    const digits = normalizeDigits(account.phone);
+    if (digits.length < 8) continue;
+    accountsByHash.set(await localPhoneHash(digits), account);
+  }
+  return records.map((record) => {
+    const matched = accountsByHash.get(record.phoneHash) ?? null;
+    const matchedId = matched
+      ? `local-user:${(matched.email ?? "").trim().toLowerCase()}`
+      : null;
+    return {
+      id: record.id,
+      name: record.name,
+      phone_last4: record.phoneLast4,
+      matched_user_id: matchedId,
+      matched: matched
+        ? {
+            id: matchedId ?? undefined,
+            full_name: matched.name?.trim() || "Evenly user",
+            avatar_url: null,
+            upi_vpa: null,
+          }
+        : null,
+    };
+  });
 }
 
 function mapRow(row: ContactRow, index: number): PayContact {
@@ -171,6 +233,9 @@ export function usePayContacts() {
   const [error, setError] = useState<string | null>(null);
   const [pickerDenied, setPickerDenied] = useState(false);
   const pickerDeniedRef = useRef(false);
+  /** True once the user has agreed (in Evenly) to let us read their contacts. */
+  const [consentGiven, setConsentGiven] = useState(false);
+  const consentRef = useRef(false);
   const canUsePicker = useMemo(() => Boolean(getContactPicker()), []);
 
   useEffect(() => {
@@ -180,24 +245,42 @@ export function usePayContacts() {
         const timer = setTimeout(() => setPickerDenied(true), 0);
         return () => clearTimeout(timer);
       }
+      if (localStorage.getItem(CONSENT_KEY) === "granted") {
+        consentRef.current = true;
+        const timer = setTimeout(() => setConsentGiven(true), 0);
+        return () => clearTimeout(timer);
+      }
     } catch {}
     return undefined;
   }, []);
 
-  const loadLocal = useCallback((): boolean => {
+  const markConsentGiven = useCallback(() => {
+    consentRef.current = true;
+    setConsentGiven(true);
+    try {
+      localStorage.setItem(CONSENT_KEY, "granted");
+    } catch {}
+  }, []);
+
+  const loadLocal = useCallback(async (): Promise<boolean> => {
     const records = readLocalRecords();
-    setContacts(normalizeRows(localRecordsToRows(records)));
+    setContacts(normalizeRows(await localRecordsToRows(records)));
     setStatus("ready");
     return records.length > 0;
   }, []);
 
   const reload = useCallback(async () => {
+    // Frontend-only deployment: never contact the server at all.
+    if (!(await isSyncMode())) {
+      await loadLocal();
+      return true;
+    }
     try {
       const response = await fetch("/api/contacts", { cache: "no-store" });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
         // Backend not configured / no synced session → on-device fallback.
-        loadLocal();
+        await loadLocal();
         return true;
       }
       const rows: ContactRow[] = Array.isArray(payload?.data)
@@ -208,7 +291,7 @@ export function usePayContacts() {
       return true;
     } catch {
       // Offline: show whatever is stored on this device.
-      loadLocal();
+      await loadLocal();
       return true;
     }
   }, [loadLocal]);
@@ -244,29 +327,33 @@ export function usePayContacts() {
       setMessage(null);
 
       let hardError: string | null = null;
-      try {
-        const response = await fetch("/api/contacts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contacts: rows }),
-        });
-        const payload = await response.json().catch(() => null);
-        if (response.ok) {
-          const synced = Number(payload?.data?.synced ?? rows.length);
-          const registered = Number(payload?.data?.registered ?? 0);
-          setMessage(
-            `${synced} contact${synced === 1 ? "" : "s"} imported · ${registered} already on Evenly`,
-          );
-          await reload();
-          return true;
+      // Frontend-only deployment: skip the server entirely so raw phone
+      // numbers never leave the device.
+      if (await isSyncMode()) {
+        try {
+          const response = await fetch("/api/contacts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contacts: rows }),
+          });
+          const payload = await response.json().catch(() => null);
+          if (response.ok) {
+            const synced = Number(payload?.data?.synced ?? rows.length);
+            const registered = Number(payload?.data?.registered ?? 0);
+            setMessage(
+              `${synced} contact${synced === 1 ? "" : "s"} imported · ${registered} already on Evenly`,
+            );
+            await reload();
+            return true;
+          }
+          // 401/403/404/503 → no synced session / backend not configured.
+          if (![401, 403, 404, 503].includes(response.status)) {
+            hardError =
+              payload?.error?.message ?? "Could not import those contacts.";
+          }
+        } catch {
+          // Network error / offline → keep the import on this device.
         }
-        // 401/403/404/503 → no synced session / backend not configured.
-        if (![401, 403, 404, 503].includes(response.status)) {
-          hardError =
-            payload?.error?.message ?? "Could not import those contacts.";
-        }
-      } catch {
-        // Network error / offline → keep the import on this device.
       }
       if (hardError) {
         setError(hardError);
@@ -294,10 +381,12 @@ export function usePayContacts() {
         }
         const next = [...byHash.values()].slice(-MAX_LOCAL_CONTACTS);
         writeLocalRecords(next);
-        setContacts(normalizeRows(localRecordsToRows(next)));
+        const localRows = await localRecordsToRows(next);
+        const matched = localRows.filter((row) => row.matched_user_id).length;
+        setContacts(normalizeRows(localRows));
         setStatus("ready");
         setMessage(
-          `${rows.length} contact${rows.length === 1 ? "" : "s"} imported on this device · sign in with sync to find friends on Evenly`,
+          `${rows.length} contact${rows.length === 1 ? "" : "s"} synced on this device · ${matched} on Evenly`,
         );
         return true;
       } catch {
@@ -310,7 +399,7 @@ export function usePayContacts() {
     [reload],
   );
 
-  const syncDevice = useCallback(async () => {
+  const runPicker = useCallback(async () => {
     if (pickerDeniedRef.current) {
       setError(
         "Contacts access is blocked in this browser. Import a .vcf file instead.",
@@ -352,8 +441,11 @@ export function usePayContacts() {
       if (name === "NotAllowedError" || name === "SecurityError") {
         pickerDeniedRef.current = true;
         setPickerDenied(true);
+        consentRef.current = false;
+        setConsentGiven(false);
         try {
           localStorage.setItem(PERMISSION_KEY, "1");
+          localStorage.removeItem(CONSENT_KEY);
         } catch {}
         setError(
           "Contacts access was denied. You can import a .vcf file instead.",
@@ -365,6 +457,37 @@ export function usePayContacts() {
     }
   }, [importContacts]);
 
+  /**
+   * Called from the "Allow & sync contacts" button after the user agrees in
+   * Evenly's own permission prompt. Records consent, then opens the phone's
+   * contact picker in the same tap (Android requires a user gesture).
+   */
+  const grantAndSync = useCallback(async () => {
+    if (pickerDeniedRef.current) {
+      setError(
+        "Contacts access is blocked in this browser. Import a .vcf file instead.",
+      );
+      return false;
+    }
+    if (!getContactPicker()) {
+      setError(
+        "This browser can't open your phone's contact list. Import a .vcf file instead.",
+      );
+      return false;
+    }
+    markConsentGiven();
+    return runPicker();
+  }, [markConsentGiven, runPicker]);
+
+  /** Sync again after consent was already given (no repeat prompt). */
+  const syncDevice = useCallback(async () => {
+    if (!consentRef.current) {
+      setError("Allow Evenly to access your contacts first.");
+      return false;
+    }
+    return runPicker();
+  }, [runPicker]);
+
   return {
     contacts,
     status,
@@ -373,6 +496,8 @@ export function usePayContacts() {
     error,
     canUsePicker,
     pickerDenied,
+    consentGiven,
+    grantAndSync,
     syncDevice,
     importContacts,
     reload,
