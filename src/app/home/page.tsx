@@ -63,22 +63,13 @@ const INITIAL_SPLITS: Split[] = [
 ];
 
 const DEFAULT_TITLES: Record<string, string> = {
-  visa: "Visa fees",
   splitmoney: "Split money",
-  flights: "Flight tickets",
-  hotels: "Hotel stay",
-  shopping: "Shopping haul",
-  bills: "Dinner bill",
-  buses: "Bus tickets",
-  trains: "Train tickets",
-  taj: "Taj Mahal tickets",
-  touristspot: "Tourist spot",
-  food: "Dinner with friends",
-  hospital: "Hospital bill",
-  movies: "Movie night",
-  stays: "Stay booking",
-  forex: "Forex exchange",
+  shopping: "Shopping",
+  bills: "Shared bill",
+  food: "Food with friends",
   cabs: "Cab ride",
+  electricity: "Utility bill",
+  recharge: "Recharge",
 };
 
 // Bills and recharge categories
@@ -268,9 +259,9 @@ const NOTIF_KEY = "evenly-notifications";
 const GROUPS_KEY = "evenly-groups";
 const SPLITS_KEY = "evenly-splits";
 const ALERT_OFFERS = [
-  { id: "o1", title: "Split & save on group plans", detail: "Create a group and share a link to split trip or flat expenses." },
+  { id: "o1", title: "Split & save on group plans", detail: "Create a group and share a link to split shared expenses." },
   { id: "o2", title: "UPI reminder", detail: "Use “Open in UPI app” to settle outside Evenly. No money is held in the app." },
-  { id: "o3", title: "New: Create a group", detail: "Make a Trip/Flatmates group and invite friends with a code." },
+  { id: "o3", title: "New: Create a group", detail: "Make a group and invite friends with a code." },
 ];
 
 function loadNotifications(): AppNotification[] {
@@ -319,7 +310,7 @@ export default function HomePage() {
   const [groups, setGroups] = useState<SplitGroup[]>([]);
   const [groupModal, setGroupModal] = useState<"create" | "join" | null>(null);
   const [groupName, setGroupName] = useState("");
-  const [groupType, setGroupType] = useState("Trip");
+  const [groupType, setGroupType] = useState("Friends");
   const [joinCode, setJoinCode] = useState("");
   const [selectedSplit, setSelectedSplit] = useState<Split | null>(null);
   const [showBalance, setShowBalance] = useState(false);
@@ -873,7 +864,7 @@ export default function HomePage() {
                 if (!q) return;
                 const intent = detectIntent(q);
                 const has = (...words: string[]) => words.some((w) => q.includes(w));
-                if (intent === "split" || has("flight","bus","train","movie","hotel","stay","cab","taxi","food","dinner","restaurant")) {
+                if (intent === "split" || has("cab","taxi","food","dinner","restaurant","bill","grocery","shopping")) {
                   setActiveTab("split");
                   setSplitSearchOpen(true);
                   return;
@@ -917,7 +908,7 @@ export default function HomePage() {
               <input
                 type="search"
                 className="home-search-input"
-                placeholder="Search trips, stays, splits…"
+                placeholder="Search people, groups, splits..."
                 aria-label="Search categories and splits"
                 value={query}
                 onChange={(event) => {
@@ -1242,7 +1233,7 @@ export default function HomePage() {
               >
                                 <button
                   type="button"
-                  className="home-eyebrow home-eyebrow--trip"
+                  className="home-eyebrow home-eyebrow--group"
                   onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                   aria-label="Goa long weekend, 12 to 15 December"
                   style={{ marginBottom: 12 }}
@@ -1375,7 +1366,7 @@ export default function HomePage() {
                     <button type="button" className="home-filter-clear" onClick={() => setGroupModal("create")} style={{ padding: "8px 12px" }}>+ Create group</button>
                   </div>
                   {groups.length === 0 ? (
-                    <p className="home-people-empty">Create a group for a trip, flat, or event and share the link.</p>
+                    <p className="home-people-empty">Create a group for flatmates or shared expenses and share the link.</p>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       {groups.map((g) => (
@@ -1400,7 +1391,7 @@ export default function HomePage() {
                       Recent splits
                     </h2>
                     <span className="home-section-hint">
-                      {splits.length} this trip
+                      {splits.length} this group
                     </span>
                   </div>
 
@@ -2709,15 +2700,14 @@ export default function HomePage() {
                 <div className="home-sheet-form">
                   <label className="home-field">
                     <span>Group name</span>
-                    <input type="text" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. Goa trip, Flatmates" maxLength={40} />
+                    <input type="text" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. Flatmates, Friends" maxLength={40} />
                   </label>
                   <label className="home-field">
                     <span>Type</span>
                     <select value={groupType} onChange={(e) => setGroupType(e.target.value)} className="home-search-input" style={{ paddingLeft: 12 }}>
-                      <option>Trip</option>
-                      <option>Flatmates</option>
                       <option>Friends</option>
-                      <option>Event</option>
+                      <option>Flatmates</option>
+                      <option>Office</option>
                       <option>Other</option>
                     </select>
                   </label>

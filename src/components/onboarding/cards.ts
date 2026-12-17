@@ -33,7 +33,6 @@ export type CategoryCard = {
 export const SHOWCASE_CARDS: CategoryCard[] = [
   { key: "visa", label: "Visa", Art: VisaArt, tint: "#E4F5F7" },
   { key: "flights", label: "Flights", Art: PlaneArt, tint: "#E1F4FD" },
-  { key: "hotels", label: "Hotels", Art: HotelArt, tint: "#FFF1DC" },
   { key: "shopping", label: "Shopping", Art: ShoppingArt, tint: "#FFE8EF" },
   { key: "bills", label: "Bills", Art: BillsArt, tint: "#EAF7EC" },
   { key: "buses", label: "Buses", Art: BusArt, tint: "#FFF6D8" },
@@ -43,7 +42,6 @@ export const SHOWCASE_CARDS: CategoryCard[] = [
   { key: "hospital", label: "Hospital", Art: HospitalArt, tint: "#FDEDEC" },
   { key: "cars", label: "Cars", Art: CarArt, tint: "#FDE9E4" },
   { key: "movies", label: "Movie Tickets", Art: MovieArt, tint: "#EEE9FF" },
-  { key: "stays", label: "Stays", Art: BungalowMiniArt, tint: "#C9F1FC" },
   { key: "forex", label: "Forex", Art: ForexArt, tint: "#E6F7EC" },
   { key: "cabs", label: "Cabs", Art: TaxiArt, tint: "#FFF3D6" },
 ];

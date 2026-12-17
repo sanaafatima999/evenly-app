@@ -22,10 +22,10 @@ import {
 const STEP_COUNT = 4;
 
 const HEADLINES = [
-  "Trips, stays and splits - all in one place",
-  "Affordable hotel rates the internet never sees.",
+  "Split shared expenses with friends - all in one place",
+  "Track who owes what, clearly and fairly.",
   "Split bills, not friendships.",
-  "Plan, book and adjust your trip in one chat",
+  "Plan, split, and settle shared costs together",
 ] as const;
 
 /* ΓöÇΓöÇ Motion vocabulary ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ */
@@ -253,7 +253,7 @@ function CardFlow() {
     <div
       className="ob-vflow"
       role="img"
-      aria-label="Visa, flights, hotels, shopping, bills, buses, trains, Taj Mahal, food, hospital, cars, movie tickets, stays, forex and cabs"
+      aria-label="Food, shopping, bills, cabs, hospital, groceries and shared expenses"
     >
       <span className="ob-vflow-glow" aria-hidden="true" />
 
@@ -445,7 +445,7 @@ function StayGiftFeed() {
         variants={msgVariants}
         style={{ transformOrigin: "100% 100%" }}
       >
-        Can you book me a room at the transit hotel?
+        Can you split this bill with my friends?
       </motion.div>
 
       <motion.div
