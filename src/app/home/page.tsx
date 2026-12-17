@@ -260,7 +260,7 @@ const GROUPS_KEY = "evenly-groups";
 const SPLITS_KEY = "evenly-splits";
 const ALERT_OFFERS = [
   { id: "o1", title: "Split & save on group plans", detail: "Create a group and share a link to split shared expenses." },
-  { id: "o2", title: "UPI reminder", detail: "Use “Open in UPI app” to settle outside Evenly. No money is held in the app." },
+  { id: "o2", title: "UPI reminder", detail: "Use “Open in UPI app (outside Evenly)” to settle outside Evenly. No money is held in the app." },
   { id: "o3", title: "New: Create a group", detail: "Make a group and invite friends with a code." },
 ];
 
@@ -1028,7 +1028,7 @@ export default function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_OUT }}
               >
-                {/* Send money */}
+                {/* Pay via UPI */}
                 <section className="home-section">
                   <button
                     type="button"
@@ -1051,7 +1051,7 @@ export default function HomePage() {
                       </svg>
                     </span>
                     <span className="home-send-money-cta-text">
-                      <strong>Send money</strong>
+                      <strong>Pay via UPI</strong>
                       <small>Pay a friend or contact</small>
                     </span>
                   </button>
@@ -1938,7 +1938,7 @@ export default function HomePage() {
 
                 <div className="home-sheet-head">
                   <div className="home-sheet-heading">
-                    <span className="home-sheet-eyebrow">Send money</span>
+                    <span className="home-sheet-eyebrow">Pay via UPI</span>
                     <h2 id="send-money-sheet-title" className="home-sheet-title">
                       Send to a person
                     </h2>
@@ -1961,7 +1961,7 @@ export default function HomePage() {
                     // No UPI/PSP provider is connected yet, so never pretend a
                     // transfer happened. Show the truth and keep the sheet open.
                     setSendMoneyNotice(
-                      "Transfers aren't connected yet, so no money was sent. You can settle a shared bill from its expense page once a UPI ID is added.",
+                      "Evenly does not move money. Open your UPI app to pay outside Evenly, then record it here.",
                     );
                   }}
                 >
@@ -2022,7 +2022,7 @@ export default function HomePage() {
                   )}
 
                   <button type="submit" className="home-sheet-submit">
-                    Send money
+                    Pay via UPI
                   </button>
                 </form>
               </motion.div>
@@ -2428,11 +2428,11 @@ export default function HomePage() {
                   </div>
                   <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.4 }}>If an app doesn’t open, use “Other UPI app” or open your UPI app manually.</p>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid via UPI app" } : x)); pushNotification("Marked as paid", `${payNowSplit.title} marked as paid via UPI.`); showToast("Marked as paid."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
-                      Paid via UPI
+                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid via UPI app" } : x)); pushNotification("Recorded as paid", `${payNowSplit.title} recorded as paid via UPI.`); showToast("Recorded as paid."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
+                      I paid via UPI (record)
                     </button>
-                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid cash" } : x)); pushNotification("Marked as paid", `${payNowSplit.title} marked as paid in cash.`); showToast("Marked as paid in cash."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
-                      Already paid cash
+                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid cash" } : x)); pushNotification("Recorded as paid", `${payNowSplit.title} recorded as paid in cash.`); showToast("Recorded as paid in cash."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
+                      I paid cash (record)
                     </button>
                   </div>
                 </div>
@@ -2667,13 +2667,13 @@ export default function HomePage() {
                     pushNotification("UPI payment opened", `Opened UPI app for ${inr(am)} to ${raw}.`);
                   }}
                 >
-                  Open in UPI app
+                  Open in UPI app (outside Evenly)
                 </button>
                 <button
                   type="button"
                   className="home-filter-clear"
                   style={{ padding: "10px 12px" }}
-                  onClick={() => { setPayPhoneOpen(false); setPayPhone(""); setPayPhoneAmount(""); setPayPhoneNote(""); showToast("Saved. Marked as paid outside Evenly."); pushNotification("Payment noted", "You marked a phone-number payment as done outside Evenly."); }}
+                  onClick={() => { setPayPhoneOpen(false); setPayPhone(""); setPayPhoneAmount(""); setPayPhoneNote(""); showToast("Saved. Recorded as paid outside Evenly."); pushNotification("Payment noted", "You marked a phone-number payment as done outside Evenly."); }}
                 >
                   I paid in UPI app
                 </button>

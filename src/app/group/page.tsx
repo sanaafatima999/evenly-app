@@ -155,7 +155,7 @@ function GroupPageInner() {
               <span style={{ color: "#6b5a4a" }}>Split between</span>
               <strong>{membersCount} people{validAmount ? ` · ${inr(perPerson)} each` : ""}</strong>
             </div>
-            <p style={{ margin: "10px 0 0", fontSize: 12, color: "#7a6a5a" }}>Members: {group.members.join(", ")}</p>
+            <p style={{ margin: "10px 0 0", fontSize: 12, color: "#7a6a5a" }}>Members: {group.members.join(", ")}</p><p style={{ margin: "6px 0 0", fontSize: 11, color: "#8b7d72" }}>Only your own owed/owe summary is shown on this device.</p>
             <button type="button" disabled={!validAmount} onClick={addExpense} style={{ marginTop: 14, width: "100%", padding: "14px 16px", borderRadius: 14, border: "none", background: validAmount ? "#0b1444" : "#c9c2ba", color: "#fff", fontSize: 14, fontWeight: 700, cursor: validAmount ? "pointer" : "default" }}>
               Add expense
             </button>
