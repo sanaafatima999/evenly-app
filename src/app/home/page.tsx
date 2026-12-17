@@ -40,7 +40,7 @@ type Split = {
   isPayer?: boolean;
   /** Display name of whoever paid (resolved by the sync backend). */
   paidByName?: string;
-  /** Payer's saved UPI ID — only exposed to people on this split. */
+  /** Payer's saved UPI ID - only exposed to people on this split. */
   paidByUpiVpa?: string | null;
   yourShareMinor?: number;
   yourShareSettled?: boolean;
@@ -95,32 +95,7 @@ function minorFromInput(value: string): number {
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const INITIAL_SPLITS: Split[] = [
-  {
-    id: 1,
-    title: "Taj Mahal tickets",
-    categoryKey: "taj",
-    amount: 3600,
-    meta: "You paid · split with 3 friends",
-    delta: 2700,
-  },
-  {
-    id: 2,
-    title: "Dinner at Vinayak",
-    categoryKey: "food",
-    amount: 1850,
-    meta: "Rohan paid · your share",
-    delta: -462,
-  },
-  {
-    id: 3,
-    title: "Cab to airport",
-    categoryKey: "cabs",
-    amount: 640,
-    meta: "You paid · split with 3 friends",
-    delta: 480,
-  },
-];
+// No demo splits: a new account starts empty until the user adds a real one.
 
 const DEFAULT_TITLES: Record<string, string> = {
   splitmoney: "Split money",
@@ -165,7 +140,7 @@ const BILLS_CATEGORIES = {
 };
 
 function inr(value: number) {
-  return "₹" + Math.round(value).toLocaleString("en-IN");
+  return "â‚¹" + Math.round(value).toLocaleString("en-IN");
 }
 
 function HeroSwapIcon() {
@@ -204,7 +179,7 @@ function getGreeting(date: Date) {
   return "Good night";
 }
 
-/* ── Small line icons ─────────────────────────────────────────────── */
+/* â”€â”€ Small line icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -280,7 +255,7 @@ function ScanIcon() {
   );
 }
 
-/* ── Page ─────────────────────────────────────────────────────────── */
+/* â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 // Derive the display name and initials from stored values or the login email
 function deriveProfile() {
@@ -320,7 +295,7 @@ const GROUPS_KEY = "evenly-groups";
 const SPLITS_KEY = "evenly-splits";
 const ALERT_OFFERS = [
   { id: "o1", title: "Split & save on group plans", detail: "Create a group and share a link to split shared expenses." },
-  { id: "o2", title: "UPI reminder", detail: "Use “Open in UPI app (outside Evenly)” to settle outside Evenly. No money is held in the app." },
+  { id: "o2", title: "UPI reminder", detail: "Use \"Open in UPI app (outside Evenly)\" to settle outside Evenly. No money is held in the app." },
   { id: "o3", title: "New: Create a group", detail: "Make a group and invite friends with a code." },
 ];
 
@@ -341,10 +316,11 @@ export default function HomePage() {
   const { displayName, initials: defaultInitials } = deriveProfile();
   const [initials, setInitials] = useState(defaultInitials);
 
-  const [splits, setSplits] = useState<Split[]>(INITIAL_SPLITS);
+  const [splits, setSplits] = useState<Split[]>([]);
   const splitsRef = useRef<Split[]>([]);
   splitsRef.current = splits;
   const syncReadyRef = useRef(false);
+  const splitsHydratedRef = useRef(false);
   const [sheetCard, setSheetCard] = useState<CategoryCard | null>(null);
   const [splitTitle, setSplitTitle] = useState("");
   const [splitAmount, setSplitAmount] = useState("");
@@ -402,9 +378,10 @@ export default function HomePage() {
       const rawSplits = localStorage.getItem(SPLITS_KEY);
       if (rawSplits) {
         const parsed = JSON.parse(rawSplits);
-        if (Array.isArray(parsed) && parsed.length > 0) setSplits(parsed);
+        if (Array.isArray(parsed)) setSplits(parsed);
       }
     } catch {}
+    splitsHydratedRef.current = true;
     try {
       const url = new URL(window.location.href);
       const join = url.searchParams.get("join");
@@ -413,6 +390,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!splitsHydratedRef.current) return;
     try { localStorage.setItem(SPLITS_KEY, JSON.stringify(splits.slice(0, 100))); } catch {}
   }, [splits]);
 
@@ -650,7 +628,7 @@ export default function HomePage() {
           setGroupModal(null);
           setGroupName("");
           showToast(`Group created. Code: ${created.code}`);
-          pushNotification("Group created", `${name} (${groupType}) · code ${created.code}`);
+          pushNotification("Group created", `${name} (${groupType}) Â· code ${created.code}`);
           return;
         }
       } catch {}
@@ -662,7 +640,7 @@ export default function HomePage() {
     setGroupModal(null);
     setGroupName("");
     showToast(`Group created. Code: ${code}`);
-    pushNotification("Group created", `${name} (${groupType}) · code ${code}`);
+    pushNotification("Group created", `${name} (${groupType}) Â· code ${code}`);
   }, [groupName, groupType, saveGroups, showToast, pushNotification]);
 
   const joinGroup = useCallback(async () => {
@@ -731,10 +709,10 @@ export default function HomePage() {
         showToast(
           copied
             ? "Group link copied."
-            : "Couldn’t copy automatically. Share the group code instead.",
+            : "Couldn't copy automatically. Share the group code instead.",
         );
       } catch {
-        showToast("Couldn’t copy automatically. Share the group code instead.");
+        showToast("Couldn't copy automatically. Share the group code instead.");
       }
     }
   }, [groups, showToast]);
@@ -985,7 +963,7 @@ export default function HomePage() {
     setSplitTitle(hadCamera ? "Scanned bill" : "Scanned bill");
     showToast(
       hadCamera
-        ? "Bill scanned — enter the amount to split"
+        ? "Bill scanned - enter the amount to split"
         : "Enter the bill amount to split",
     );
   }, [openSheet, showToast, stopCamera, scanStatus]);
@@ -1084,8 +1062,8 @@ export default function HomePage() {
         amount: Math.round(totalMinor / 100),
         meta:
           splitMode === "custom"
-            ? `You paid · custom split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`
-            : `You paid · split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`,
+            ? `You paid Â· custom split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`
+            : `You paid Â· split with ${people - 1} ${people - 1 === 1 ? "person" : "people"}`,
         delta,
         peopleCount: people,
         participants: ["You", ...others],
@@ -1098,12 +1076,12 @@ export default function HomePage() {
       setCustomShares({});
       showToast(
         splitMode === "custom"
-          ? `Split added — your share ${inr(Math.round(yourShareMinor / 100))}`
-          : `Split added — ${inr(Math.round(perPersonMinor / 100))} per person`,
+          ? `Split added - your share ${inr(Math.round(yourShareMinor / 100))}`
+          : `Split added - ${inr(Math.round(perPersonMinor / 100))} per person`,
       );
       pushNotification(
         "Split added",
-        `${title} · ${inr(Math.round(totalMinor / 100))} total · your share ${inr(Math.round(yourShareMinor / 100))}`,
+        `${title} Â· ${inr(Math.round(totalMinor / 100))} total Â· your share ${inr(Math.round(yourShareMinor / 100))}`,
       );
       setUpiTarget({
         title,
@@ -1140,7 +1118,7 @@ export default function HomePage() {
         title: summary.title,
         categoryKey: "bills",
         amount: summary.amount,
-        meta: `You paid · split with ${friends} ${
+        meta: `You paid Â· split with ${friends} ${
           friends === 1 ? "friend" : "friends"
         }`,
         delta: Math.max(
@@ -1287,7 +1265,7 @@ export default function HomePage() {
             aria-expanded={!contactsConsentGiven ? contactConsentOpen : undefined}
           >
             {contactsSyncing
-              ? "Syncing…"
+              ? "Syncing..."
               : contactsConsentGiven
                 ? "Sync phone contacts"
                 : "Sync contacts"}
@@ -1301,7 +1279,7 @@ export default function HomePage() {
             disabled={contactsSyncing}
           >
             {contactsSyncing
-              ? "Importing…"
+              ? "Importing..."
               : canUseContactPicker
                 ? "Import .vcf file"
                 : "Sync contacts (.vcf)"}
@@ -1349,7 +1327,7 @@ export default function HomePage() {
               onClick={() => void handleAllowContacts()}
               disabled={contactsSyncing}
             >
-              {contactsSyncing ? "Syncing…" : "Allow & sync contacts"}
+              {contactsSyncing ? "Syncing..." : "Allow & sync contacts"}
             </button>
             <button
               type="button"
@@ -1527,7 +1505,7 @@ export default function HomePage() {
                     )}
                     {searchCards.length + visibleGroups.length + visibleSplits.length === 0 && (
                       <p className="home-people-empty" style={{ marginTop: 10 }}>
-                        No matches for “{query.trim()}”. Try a group name, person, or split like food or cab.
+                        No matches for "{query.trim()}". Try a group name, person, or split like food or cab.
                       </p>
                     )}
                   </section>
@@ -1620,7 +1598,7 @@ export default function HomePage() {
                                     </span>
                                     <span className="home-balance-row-info">
                                       <strong>{name}</strong>
-                                      <small>{s.title} · owes you</small>
+                                      <small>{s.title} Â· owes you</small>
                                     </span>
                                     <strong className="home-balance-row-amount home-balance-row-amount--owed">+{inr(s.delta)}</strong>
                                   </div>
@@ -1695,7 +1673,7 @@ export default function HomePage() {
                   {visibleGroups.length === 0 ? (
                     <p className="home-people-empty">
                       {normalizedQuery
-                        ? `No groups match “${query.trim()}”.`
+                        ? `No groups match â€œ${query.trim()}â€.`
                         : "Create a group for flatmates or shared expenses and share the link."}
                     </p>
                   ) : (
@@ -1704,7 +1682,7 @@ export default function HomePage() {
                         <div key={g.id} className="home-bill" style={{ alignItems: "center", cursor: "pointer" }} onClick={() => { window.location.href = `/group?id=${encodeURIComponent(g.id)}`; }}>
                           <div style={{ minWidth: 0 }}>
                             <div className="home-bill-label" style={{ fontWeight: 700 }}>{g.name}</div>
-                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} · Code: {g.code} · {g.members.length} member(s)</div>
+                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} Â· Code: {g.code} Â· {g.members.length} member(s)</div>
                           </div>
                           <button type="button" className="home-filter-clear" onClick={(e) => { e.stopPropagation(); void copyGroupLink(g.code); }} style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Copy link</button>
                         </div>
@@ -1732,7 +1710,7 @@ export default function HomePage() {
                     </AnimatePresence>
                     {visibleSplits.length === 0 && (
                       <p className="home-people-empty">
-                        {normalizedQuery ? `No splits match “${query.trim()}”.` : "No splits yet."}
+                        {normalizedQuery ? `No splits match "${query.trim()}".` : "No splits yet. Tap $ to add your first one."}
                       </p>
                     )}
                   </div>
@@ -1786,7 +1764,7 @@ export default function HomePage() {
                                 <p style={{ margin: 0, fontSize: 13, color: "#1a1208", fontWeight: 600 }}>{t.title}</p>
                                 <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a", lineHeight: 1.45 }}>{t.meta}</p>
                               </div>
-                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>₹{t.amount.toLocaleString("en-IN")}</strong>
+                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>â‚¹{t.amount.toLocaleString("en-IN")}</strong>
                             </div>
                           ))}
                         </div>
@@ -1804,7 +1782,7 @@ export default function HomePage() {
                           {groups.slice(0, 8).map((g) => (
                             <div key={g.id} style={{ padding: "12px 14px", borderRadius: 14, background: "#fff", border: "1px solid rgba(26,18,8,0.06)" }}>
                               <p style={{ margin: 0, fontSize: 13, color: "#1a1208", fontWeight: 600 }}>{g.name}</p>
-                              <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a" }}>{g.type} · Code {g.code} · {g.members.length} member(s)</p>
+                              <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a" }}>{g.type} Â· Code {g.code} Â· {g.members.length} member(s)</p>
                             </div>
                           ))}
                         </div>
@@ -2078,7 +2056,7 @@ export default function HomePage() {
                     ? "Align the bill inside the frame, then capture."
                     : cameraError
                       ? "Camera access is blocked or unavailable."
-                      : "Starting camera…"}
+                      : "Starting camera..."}
                 </p>
 
                 <div className="home-scan-actions">
@@ -2182,7 +2160,7 @@ export default function HomePage() {
                     {contacts.length === 0 && (
                       <span className="home-field-hint">
                         No contacts yet. Sync your phone contacts from
-                        Profile → Friends &amp; contacts, or import a .vcf file.
+                        Profile â†’ Friends &amp; contacts, or import a .vcf file.
                       </span>
                     )}
                   </label>
@@ -2297,7 +2275,7 @@ export default function HomePage() {
                           <span className="home-payee-meta">Not on Evenly</span>
                         )}
                         <span className="home-payee-arrow" aria-hidden="true">
-                          →
+                          â†’
                         </span>
                       </button>
                     ))}
@@ -2374,7 +2352,7 @@ export default function HomePage() {
                     <form className="home-sheet-form" onSubmit={handleAddSplit}>
                       <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                         <span>
-                          {people} {people === 1 ? "person" : "people"} ·{" "}
+                          {people} {people === 1 ? "person" : "people"} Â·{" "}
                           {splitMode === "custom" ? "Custom split" : "Equal split"}
                         </span>
                         <strong>
@@ -2399,7 +2377,7 @@ export default function HomePage() {
                       <label className="home-field">
                         <span>Total amount</span>
                         <div className="home-amount-wrap">
-                          <span className="home-amount-prefix" aria-hidden="true">₹</span>
+                          <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -2422,7 +2400,7 @@ export default function HomePage() {
                             onClick={() => setSplitPeople((p) => Math.max(2, p - 1))}
                             aria-label="Decrease people"
                           >
-                            −
+                            âˆ’
                           </button>
                           <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>
                             {people}
@@ -2503,7 +2481,7 @@ export default function HomePage() {
                             <div key={`${name}-${index}`} className="home-share-row">
                               <span>{name}</span>
                               <div className="home-amount-wrap">
-                                <span className="home-amount-prefix" aria-hidden="true">₹</span>
+                                <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
                                 <input
                                   type="number"
                                   inputMode="decimal"
@@ -2571,7 +2549,7 @@ export default function HomePage() {
           setSplits((prev) =>
             prev.map((x) =>
               x.id === id
-                ? { ...x, delta: 0, meta: x.meta.includes(label) ? x.meta : `${x.meta} · ${label}` }
+                ? { ...x, delta: 0, meta: x.meta.includes(label) ? x.meta : `${x.meta} Â· ${label}` }
                 : x,
             ),
           );
@@ -2625,7 +2603,7 @@ export default function HomePage() {
                       <span>Total amount</span>
                       <input type="number" min="1" value={groupAmount} onChange={(e) => setGroupAmount(e.target.value)} placeholder="Enter amount" />
                     </label>
-                    <p style={{ margin: "10px 0 0", fontSize: 12, color: "#6b5a4a" }}>Split between <strong>{membersCount} people</strong>{validAmount ? ` · ${inr(perPerson)} each` : ""}</p>
+                    <p style={{ margin: "10px 0 0", fontSize: 12, color: "#6b5a4a" }}>Split between <strong>{membersCount} people</strong>{validAmount ? ` Â· ${inr(perPerson)} each` : ""}</p>
                     <p style={{ margin: "6px 0 0", fontSize: 12, color: "#7a6a5a" }}>Members: {selectedGroup.members.join(", ")}</p>
                     <button
                       type="button"
@@ -2642,7 +2620,7 @@ export default function HomePage() {
                           title: selectedGroup.name,
                           categoryKey: "bills",
                           amount: amt,
-                          meta: `You paid · split with ${count - 1} people`,
+                          meta: `You paid Â· split with ${count - 1} people`,
                           delta: amt - each,
                           peopleCount: count,
                           participants: selectedGroup.members.length ? selectedGroup.members : ["You"],
@@ -2651,7 +2629,7 @@ export default function HomePage() {
                         };
                         setSplits((prev) => [split, ...prev]);
                         void pushSplit(split);
-                        pushNotification("Group split added", `${selectedGroup.name} · ${inr(amt)} split between ${count} people.`);
+                        pushNotification("Group split added", `${selectedGroup.name} Â· ${inr(amt)} split between ${count} people.`);
                         showToast("Split added.");
                         setGroupAmount("");
                         setUpiTarget({ title: selectedGroup.name, amount: each, note: `Evenly: ${selectedGroup.name}`, splitId: newId });
@@ -2746,11 +2724,11 @@ export default function HomePage() {
                 <div className="home-sheet-form" style={{ gap: 12 }}>
                   <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                     <span>Where it was spent</span>
-                    <strong>{card.label} · {selectedSplit.title}</strong>
+                    <strong>{card.label} Â· {selectedSplit.title}</strong>
                   </div>
                   <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                     <span>How it was split</span>
-                    <strong>Total {inr(selectedSplit.amount)} · {people} people · {inr(perPerson)} each</strong>
+                    <strong>Total {inr(selectedSplit.amount)} Â· {people} people Â· {inr(perPerson)} each</strong>
                   </div>
                   <div style={{ background: "#fffaf6", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 14, padding: 14 }}>
                     <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#7a6a5a", textTransform: "uppercase", letterSpacing: ".04em" }}>Who split it</p>
@@ -2766,7 +2744,7 @@ export default function HomePage() {
                   <div className="home-sheet-preview">
                     <span>Your share</span>
                     <strong>
-                      {inr(perPerson)} ·{" "}
+                      {inr(perPerson)} Â·{" "}
                       {selectedSplit.delta < 0
                         ? `you owe ${inr(Math.abs(selectedSplit.delta))}`
                         : `you get back ${inr(Math.max(0, selectedSplit.delta))}`}
@@ -2830,14 +2808,14 @@ export default function HomePage() {
                   <input type="text" value={payPhone} onChange={(e) => setPayPhone(e.target.value)} placeholder="e.g. 9876543210 or name@upi" />
                 </label>
                 <label className="home-field">
-                  <span>Amount (₹)</span>
+                  <span>Amount (â‚¹)</span>
                   <input type="number" min="1" value={payPhoneAmount} onChange={(e) => setPayPhoneAmount(e.target.value)} placeholder="Enter amount" />
                 </label>
                 <label className="home-field">
                   <span>Note (optional)</span>
-                  <input type="text" value={payPhoneNote} onChange={(e) => setPayPhoneNote(e.target.value)} placeholder="What’s this for?" />
+                  <input type="text" value={payPhoneNote} onChange={(e) => setPayPhoneNote(e.target.value)} placeholder="What's this for?" />
                 </label>
-                <p style={{ margin: 0, fontSize: 12, color: "#7a6a5a", lineHeight: 1.5 }}>Evenly won’t collect money. This opens your UPI app to pay.</p>
+                <p style={{ margin: 0, fontSize: 12, color: "#7a6a5a", lineHeight: 1.5 }}>Evenly won't collect money. This opens your UPI app to pay.</p>
                 <button
                   type="button"
                   className="home-sheet-submit"
