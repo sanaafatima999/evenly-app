@@ -1707,9 +1707,7 @@ export default function VoiceExpenseFlow({
                   <label className="home-field">
                     <span>Total amount</span>
                     <div className="home-amount-wrap">
-                      <span className="home-amount-prefix" aria-hidden="true">
-                        ₹
-                      </span>
+                      <span className="home-amount-prefix" aria-hidden="true">₹</span>
                       <input
                         type="number"
                         inputMode="decimal"
@@ -1823,9 +1821,7 @@ export default function VoiceExpenseFlow({
                             <span
                               className="home-amount-prefix"
                               aria-hidden="true"
-                            >
-                              ₹
-                            </span>
+                            >₹</span>
                             <input
                               type="number"
                               inputMode="decimal"

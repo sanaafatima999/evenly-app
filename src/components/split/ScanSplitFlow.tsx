@@ -1124,9 +1124,7 @@ export default function ScanSplitFlow({
                   <label className="home-field">
                     <span>Total bill amount</span>
                     <div className="home-amount-wrap">
-                      <span className="home-amount-prefix" aria-hidden="true">
-                        ₹
-                      </span>
+                      <span className="home-amount-prefix" aria-hidden="true">₹</span>
                       <input
                         type="number"
                         inputMode="decimal"
@@ -1355,9 +1353,7 @@ export default function ScanSplitFlow({
                               <span
                                 className="home-amount-prefix"
                                 aria-hidden="true"
-                              >
-                                ₹
-                              </span>
+                              >₹</span>
                               <input
                                 type="number"
                                 inputMode="decimal"
