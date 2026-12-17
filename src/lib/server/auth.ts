@@ -98,9 +98,10 @@ export function numericIdFromSplit(split: DbSplit): number {
  * Map a server split to the client shape, computing ONLY the requesting
  * user's own delta. Other people's debts are never exposed by the API.
  */
-export function mapSplitForUser(split: DbSplit, userId: string) {
+export function mapSplitForUser(split: DbSplit, userId: string, db: Db) {
   const yourShare = split.shares.find((share) => share.userId === userId);
   const isPayer = split.paidByUserId === userId;
+  const payer = db.users.find((entry) => entry.id === split.paidByUserId);
   let deltaMinor = 0;
 
   if (isPayer) {
@@ -116,7 +117,7 @@ export function mapSplitForUser(split: DbSplit, userId: string) {
   const others = split.shares.length - 1;
   const baseMeta = isPayer
     ? `You paid · ${split.splitMode === "custom" ? "custom split" : "split"} with ${others} ${others === 1 ? "person" : "people"}`
-    : `Someone else paid · your share`;
+    : `${payer?.name ?? "Someone else"} paid · your share`;
 
   return {
     id: numericIdFromSplit(split),
@@ -138,6 +139,13 @@ export function mapSplitForUser(split: DbSplit, userId: string) {
     settled: split.shares.every(
       (share) => share.settled || share.userId === split.paidByUserId,
     ),
+    isPayer,
+    paidByName: isPayer ? "You" : (payer?.name ?? "Someone else"),
+    // Shared only with people already involved in this split, so the debtor's
+    // UPI app can be opened with the payer's UPI ID pre-filled.
+    paidByUpiVpa: payer?.upiVpa ?? null,
+    yourShareMinor: yourShare?.amountMinor ?? 0,
+    yourShareSettled: yourShare?.settled ?? false,
     createdAt: split.createdAt,
   };
 }

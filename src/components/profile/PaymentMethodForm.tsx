@@ -150,8 +150,9 @@ export default function PaymentMethodForm() {
           </button>
         </form>
         <p className="profile-fineprint">
-          Evenly builds UPI payment links but never marks a bill paid on its own
-          — only a verified payment webhook confirms a settlement.
+          Your friends see this UPI ID on splits you paid so they can pay you.
+          Evenly never moves money or marks a bill paid on its own — you record
+          a settlement after paying in your UPI app or with cash.
         </p>
       </div>
     </>

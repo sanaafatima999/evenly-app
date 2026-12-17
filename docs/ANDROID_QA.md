@@ -89,8 +89,17 @@ Requires `"mode":"sync"` from `/api/health`.
       shows "You're owed" = A's share for A.
 - [ ] A third account C does not see the group, the split, or its amounts
       anywhere (no public group balances).
+- [ ] Device A saves a UPI ID under Profile → Payment method. On Device B, tap
+      "Pay now" on that split: the UPI picker shows "Paying <A's name>" with A's
+      UPI ID pre-filled. If A has no UPI ID saved, the picker says so and lets B
+      type it or pay by number.
 - [ ] Device B taps "Pay now" → UPI app / cash → record paid. Device A refreshes:
-      the split shows as settled (delta 0).
+      the split shows as settled (delta 0) and A's Alerts shows "Payment recorded".
+- [ ] Alerts sync across devices: A's alerts appear on A's other devices; "Clear
+      all" / opening Alerts (mark read) is reflected on refresh.
+- [ ] Group page → "+ Add people" opens an inline field (no browser prompt):
+      typing a name shows registered matches under "On Evenly"; picking one adds
+      them as a real member, or submit the typed name to add a guest.
 - [ ] Device A deletes the split: it disappears for both A and B on refresh.
 - [ ] Sign out on a device and sign back in: data is restored from the server.
 - [ ] Kill and relaunch the installed PWA: session persists (cookie + local
@@ -108,5 +117,8 @@ Requires `"mode":"sync"` from `/api/health`.
       exactly ₹100, and the saved split shows the right delta.
 - [ ] Scan flow opens the camera (or shows the manual fallback when denied).
 - [ ] Contacts: "Sync contacts" uses the real device contact picker (or a
-      `.vcf` import fallback); after denying, the app does not prompt again.
+      `.vcf` import fallback); after denying, the app does not prompt again and
+      shows the blocked note with the `.vcf` import option. With sync enabled,
+      imported contacts show which friends are already on Evenly, and the
+      Payee list lists registered friends first.
 - [ ] Alerts bell shows notifications; no pop-up dialogs appear on home.

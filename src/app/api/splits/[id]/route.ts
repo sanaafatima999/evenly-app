@@ -11,7 +11,12 @@ import {
   getSessionUser,
   mapSplitForUser,
 } from "~/lib/server/auth";
-import { readDb, withDb } from "~/lib/server/store";
+import {
+  addNotification,
+  formatInrMinor,
+  readDb,
+  withDb,
+} from "~/lib/server/store";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,7 +29,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   const split = db.splits.find((entry) => entry.id === id);
   if (!split) return notFound();
   if (!canSeeSplit(split, user.id)) return forbidden();
-  return jsonOk(mapSplitForUser(split, user.id));
+  return jsonOk(mapSplitForUser(split, user.id, db));
 }
 
 /**
@@ -59,22 +64,39 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (split.paidByUserId === user.id) {
       // The payer records that the debt was settled (received or written off).
       for (const share of split.shares) {
-        if (share.settled) continue;
+        if (share.settled || share.userId === user.id) continue;
         share.settled = true;
         share.settledVia = viaLabel;
         share.settledAt = now;
+        if (share.userId) {
+          addNotification(
+            db,
+            share.userId,
+            "Marked as settled",
+            `${user.name} recorded “${split.title}” as settled (${viaLabel}).`,
+          );
+        }
       }
     } else {
       // A participant can only mark their own share as paid.
       const mine = split.shares.find((share) => share.userId === user.id);
       if (!mine) return { status: "forbidden" as const };
+      const wasSettled = mine.settled;
       mine.settled = true;
       mine.settledVia = viaLabel;
       mine.settledAt = now;
+      if (!wasSettled && split.paidByUserId !== user.id) {
+        addNotification(
+          db,
+          split.paidByUserId,
+          "Payment recorded",
+          `${user.name} recorded paying ${formatInrMinor(mine.amountMinor)} for “${split.title}” (${viaLabel}).`,
+        );
+      }
     }
     return {
       status: "ok" as const,
-      split: mapSplitForUser(split, user.id),
+      split: mapSplitForUser(split, user.id, db),
     };
   });
 

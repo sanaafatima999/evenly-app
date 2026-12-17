@@ -5,6 +5,8 @@ import {
   mapSplitForUser,
 } from "~/lib/server/auth";
 import {
+  addNotification,
+  formatInrMinor,
   newId,
   readDb,
   withDb,
@@ -55,7 +57,7 @@ export async function GET() {
   const splits = db.splits
     .filter((split) => canSeeSplit(split, user.id))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .map((split) => mapSplitForUser(split, user.id));
+    .map((split) => mapSplitForUser(split, user.id, db));
   return jsonOk(splits);
 }
 
@@ -136,7 +138,10 @@ export async function POST(request: Request) {
         (split) => split.clientId === clientId && split.paidByUserId === user.id,
       );
       if (existing) {
-        result = { split: existing, view: mapSplitForUser(existing, user.id) };
+        result = {
+          split: existing,
+          view: mapSplitForUser(existing, user.id, db),
+        };
         return;
       }
     }
@@ -223,7 +228,19 @@ export async function POST(request: Request) {
       createdAt,
     };
     db.splits.push(split);
-    result = { split, view: mapSplitForUser(split, user.id) };
+    // Let linked participants know on their other devices (alerts page only).
+    for (const share of dbShares) {
+      if (!share.userId || share.userId === user.id || share.amountMinor <= 0) {
+        continue;
+      }
+      addNotification(
+        db,
+        share.userId,
+        "New split added",
+        `${user.name} added “${title}” · your share ${formatInrMinor(share.amountMinor)}`,
+      );
+    }
+    result = { split, view: mapSplitForUser(split, user.id, db) };
   });
 
   if (result.error) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getContactPicker,
   type DeviceContact,
@@ -13,6 +13,8 @@ export interface PayContact {
   userId: string | null;
   phoneLast4: string | null;
   avatarUrl: string | null;
+  /** UPI ID shared by a registered Evenly user, when they have saved one. */
+  upiVpa: string | null;
   /** True when the contact belongs to a registered Evenly user. */
   registered: boolean;
 }
@@ -26,10 +28,23 @@ type ContactRow = {
     id?: string;
     full_name?: string | null;
     avatar_url?: string | null;
+    upi_vpa?: string | null;
   } | null;
 };
 
+type LocalContactRecord = {
+  id: string;
+  name: string;
+  phoneHash: string;
+  phoneLast4: string;
+  createdAt: string;
+};
+
 export type ContactStatus = "loading" | "ready" | "error";
+
+const LOCAL_CONTACTS_KEY = "evenly-contacts";
+const PERMISSION_KEY = "evenly-contacts-denied";
+const MAX_LOCAL_CONTACTS = 2000;
 
 export function initialsFor(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -40,6 +55,66 @@ export function initialsFor(name: string): string {
       .map((part) => part[0]?.toUpperCase() ?? "")
       .join("") || "?"
   );
+}
+
+function normalizeDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/** On-device SHA-256 (or a simple fallback) so local-only mode never stores raw numbers. */
+async function localPhoneHash(digits: string): Promise<string> {
+  try {
+    if (typeof crypto !== "undefined" && crypto.subtle) {
+      const data = new TextEncoder().encode(`evenly-local:${digits}`);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+    }
+  } catch {}
+  let hash = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    hash = (hash * 31 + digits.charCodeAt(i)) | 0;
+  }
+  return `h${Math.abs(hash).toString(16)}`;
+}
+
+function readLocalRecords(): LocalContactRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_CONTACTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is LocalContactRecord =>
+        Boolean(entry) &&
+        typeof entry === "object" &&
+        typeof entry.phoneHash === "string" &&
+        typeof entry.name === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalRecords(records: LocalContactRecord[]) {
+  try {
+    localStorage.setItem(
+      LOCAL_CONTACTS_KEY,
+      JSON.stringify(records.slice(-MAX_LOCAL_CONTACTS)),
+    );
+  } catch {}
+}
+
+function localRecordsToRows(records: LocalContactRecord[]): ContactRow[] {
+  return records.map((record) => ({
+    id: record.id,
+    name: record.name,
+    phone_last4: record.phoneLast4,
+    matched_user_id: null,
+    matched: null,
+  }));
 }
 
 function mapRow(row: ContactRow, index: number): PayContact {
@@ -54,6 +129,7 @@ function mapRow(row: ContactRow, index: number): PayContact {
     userId,
     phoneLast4: row.phone_last4 ?? null,
     avatarUrl: matched?.avatar_url ?? null,
+    upiVpa: matched?.upi_vpa ?? null,
     registered: Boolean(userId),
   };
 }
@@ -73,10 +149,19 @@ function normalizeRows(rows: ContactRow[]): PayContact[] {
   });
 }
 
+function errorName(err: unknown): string {
+  if (err && typeof err === "object" && "name" in err) {
+    return String((err as { name?: unknown }).name ?? "");
+  }
+  return "";
+}
+
 /**
  * Loads the signed-in user's synced contacts and imports new ones from the
- * device. The list is always real data from `/api/contacts`; if nothing has
- * been synced the UI shows an explicit empty state instead of sample people.
+ * device. When the sync backend isn't reachable (local-only / offline mode),
+ * contacts are kept on this device (hashed, never raw numbers) so the list
+ * still works. Once contacts access is denied, the picker is never offered
+ * again — the .vcf import fallback stays available instead.
  */
 export function usePayContacts() {
   const [contacts, setContacts] = useState<PayContact[]>([]);
@@ -84,16 +169,36 @@ export function usePayContacts() {
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pickerDenied, setPickerDenied] = useState(false);
+  const pickerDeniedRef = useRef(false);
   const canUsePicker = useMemo(() => Boolean(getContactPicker()), []);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(PERMISSION_KEY) === "1") {
+        pickerDeniedRef.current = true;
+        const timer = setTimeout(() => setPickerDenied(true), 0);
+        return () => clearTimeout(timer);
+      }
+    } catch {}
+    return undefined;
+  }, []);
+
+  const loadLocal = useCallback((): boolean => {
+    const records = readLocalRecords();
+    setContacts(normalizeRows(localRecordsToRows(records)));
+    setStatus("ready");
+    return records.length > 0;
+  }, []);
 
   const reload = useCallback(async () => {
     try {
       const response = await fetch("/api/contacts", { cache: "no-store" });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(
-          payload?.error?.message ?? "Could not load your contacts.",
-        );
+        // Backend not configured / no synced session → on-device fallback.
+        loadLocal();
+        return true;
       }
       const rows: ContactRow[] = Array.isArray(payload?.data)
         ? payload.data
@@ -102,10 +207,11 @@ export function usePayContacts() {
       setStatus("ready");
       return true;
     } catch {
-      setStatus("error");
-      return false;
+      // Offline: show whatever is stored on this device.
+      loadLocal();
+      return true;
     }
-  }, []);
+  }, [loadLocal]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -120,14 +226,14 @@ export function usePayContacts() {
       for (const contact of picked) {
         const phone = contact.phone?.trim();
         if (!phone) continue;
-        const digits = phone.replace(/[^\d]/g, "");
+        const digits = normalizeDigits(phone);
         if (digits.length < 8) continue;
         unique.set(digits, {
           name: contact.name?.trim() || null,
           phone,
         });
       }
-      const rows = [...unique.values()].slice(0, 2000);
+      const rows = [...unique.values()].slice(0, MAX_LOCAL_CONTACTS);
       if (rows.length === 0) {
         setError("That selection had no usable phone numbers.");
         return false;
@@ -136,6 +242,8 @@ export function usePayContacts() {
       setSyncing(true);
       setError(null);
       setMessage(null);
+
+      let hardError: string | null = null;
       try {
         const response = await fetch("/api/contacts", {
           method: "POST",
@@ -143,24 +251,57 @@ export function usePayContacts() {
           body: JSON.stringify({ contacts: rows }),
         });
         const payload = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(
-            payload?.error?.message ?? "Could not import those contacts.",
+        if (response.ok) {
+          const synced = Number(payload?.data?.synced ?? rows.length);
+          const registered = Number(payload?.data?.registered ?? 0);
+          setMessage(
+            `${synced} contact${synced === 1 ? "" : "s"} imported · ${registered} already on Evenly`,
           );
+          await reload();
+          return true;
         }
-        const synced = Number(payload?.data?.synced ?? rows.length);
-        const registered = Number(payload?.data?.registered ?? 0);
+        // 401/403/404/503 → no synced session / backend not configured.
+        if (![401, 403, 404, 503].includes(response.status)) {
+          hardError =
+            payload?.error?.message ?? "Could not import those contacts.";
+        }
+      } catch {
+        // Network error / offline → keep the import on this device.
+      }
+      if (hardError) {
+        setError(hardError);
+        setSyncing(false);
+        return false;
+      }
+
+      // Local-only fallback: store hashes, never raw phone numbers.
+      try {
+        const existing = readLocalRecords();
+        const byHash = new Map(existing.map((record) => [record.phoneHash, record]));
+        const now = new Date().toISOString();
+        for (const row of rows) {
+          const digits = normalizeDigits(row.phone ?? "");
+          if (digits.length < 8) continue;
+          const phoneHash = await localPhoneHash(digits);
+          const previous = byHash.get(phoneHash);
+          byHash.set(phoneHash, {
+            id: previous?.id ?? `local-${phoneHash.slice(0, 12)}`,
+            name: row.name?.trim() || previous?.name || "Unknown contact",
+            phoneHash,
+            phoneLast4: digits.slice(-4),
+            createdAt: previous?.createdAt ?? now,
+          });
+        }
+        const next = [...byHash.values()].slice(-MAX_LOCAL_CONTACTS);
+        writeLocalRecords(next);
+        setContacts(normalizeRows(localRecordsToRows(next)));
+        setStatus("ready");
         setMessage(
-          `${synced} contact${synced === 1 ? "" : "s"} imported · ${registered} already on Evenly`,
+          `${rows.length} contact${rows.length === 1 ? "" : "s"} imported on this device · sign in with sync to find friends on Evenly`,
         );
-        await reload();
         return true;
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Could not import those contacts.",
-        );
+      } catch {
+        setError("Could not save those contacts.");
         return false;
       } finally {
         setSyncing(false);
@@ -170,6 +311,12 @@ export function usePayContacts() {
   );
 
   const syncDevice = useCallback(async () => {
+    if (pickerDeniedRef.current) {
+      setError(
+        "Contacts access is blocked in this browser. Import a .vcf file instead.",
+      );
+      return false;
+    }
     const picker = getContactPicker();
     if (!picker) {
       setError(
@@ -198,10 +345,19 @@ export function usePayContacts() {
       return await importContacts(picked);
     } catch (err) {
       // The user closing the picker is not an error.
-      if (
-        err instanceof DOMException &&
-        (err.name === "AbortError" || err.name === "InvalidStateError")
-      ) {
+      const name = errorName(err);
+      if (name === "AbortError" || name === "InvalidStateError") {
+        return false;
+      }
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        pickerDeniedRef.current = true;
+        setPickerDenied(true);
+        try {
+          localStorage.setItem(PERMISSION_KEY, "1");
+        } catch {}
+        setError(
+          "Contacts access was denied. You can import a .vcf file instead.",
+        );
         return false;
       }
       setError("We couldn't read those contacts. Please try again.");
@@ -216,6 +372,7 @@ export function usePayContacts() {
     message,
     error,
     canUsePicker,
+    pickerDenied,
     syncDevice,
     importContacts,
     reload,

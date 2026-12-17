@@ -17,6 +17,8 @@ type Split = {
   groupId?: string;
   groupName?: string;
   serverId?: string;
+  paidByName?: string;
+  paidByUpiVpa?: string | null;
 };
 
 /** Equal shares payload for the sync API (member names as stored). */
@@ -46,6 +48,13 @@ function GroupPageInner() {
   const [notice, setNotice] = useState<string | null>(null);
   const [upiTarget, setUpiTarget] = useState<UpiTarget | null>(null);
   const serverSyncedRef = useRef(false);
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [memberQuery, setMemberQuery] = useState("");
+  const [memberResults, setMemberResults] = useState<
+    { id: string; full_name: string | null }[]
+  >([]);
+  const [memberBusy, setMemberBusy] = useState(false);
+  const [memberError, setMemberError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,37 +165,150 @@ function GroupPageInner() {
     }
   };
 
-  const addMember = async () => {
-    if (!group) return;
-    const name = window.prompt("Add member name:");
-    if (!name || !name.trim()) return;
-    const nextName = name.trim();
-    if (group.members.includes(nextName)) return;
-
-    if (serverSyncedRef.current && group.id.startsWith("grp_")) {
-      try {
-        const response = await fetch(`/api/groups/${encodeURIComponent(group.id)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: nextName }),
-        });
-        const json = await response.json().catch(() => null);
-        const updated = json?.data as SplitGroup | undefined;
-        if (response.ok && updated) {
-          setGroup(updated);
-          return;
-        }
-      } catch {}
+  // Look up registered Evenly users so they can be added as real members.
+  useEffect(() => {
+    if (!showAddMember) return;
+    const term = memberQuery.trim();
+    if (term.length < 2) {
+      setMemberResults([]);
+      return;
     }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/users/search?q=${encodeURIComponent(term)}`)
+        .then(async (response) => {
+          const json = await response.json().catch(() => null);
+          if (!response.ok) return [];
+          return (json?.data ?? []) as {
+            id: string;
+            full_name: string | null;
+            upi_vpa?: string | null;
+          }[];
+        })
+        .then((rows) => {
+          if (!cancelled) setMemberResults(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setMemberResults([]);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [memberQuery, showAddMember]);
 
+  const saveLocalMember = (nextName: string) => {
+    if (!group) return;
     const updated = { ...group, members: [...group.members, nextName] };
     setGroup(updated);
     try {
       const raw = localStorage.getItem(GROUPS_KEY);
       const groups: SplitGroup[] = raw ? JSON.parse(raw) : [];
-      const next = groups.map((g) => g.id === group.id ? updated : g);
+      const next = groups.map((g) => (g.id === group.id ? updated : g));
       localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
     } catch {}
+  };
+
+  const addMemberByName = async (rawName: string) => {
+    if (!group) return;
+    const nextName = rawName.trim().slice(0, 40);
+    if (!nextName) {
+      setMemberError("Enter a name to add.");
+      return;
+    }
+    if (
+      group.members.some((m) => m.toLowerCase() === nextName.toLowerCase())
+    ) {
+      setMemberError("That person is already in the group.");
+      return;
+    }
+    setMemberBusy(true);
+    setMemberError(null);
+    try {
+      if (serverSyncedRef.current && group.id.startsWith("grp_")) {
+        try {
+          const response = await fetch(
+            `/api/groups/${encodeURIComponent(group.id)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: nextName }),
+            },
+          );
+          const json = await response.json().catch(() => null);
+          const updated = json?.data as SplitGroup | undefined;
+          if (response.ok && updated) {
+            setGroup(updated);
+            setMemberQuery("");
+            setMemberResults([]);
+            setShowAddMember(false);
+            return;
+          }
+          if (!response.ok) {
+            setMemberError(
+              json?.error?.message ?? "Could not add that person. Try again.",
+            );
+            return;
+          }
+        } catch {}
+      }
+      saveLocalMember(nextName);
+      setMemberQuery("");
+      setMemberResults([]);
+      setShowAddMember(false);
+    } finally {
+      setMemberBusy(false);
+    }
+  };
+
+  const addRegisteredMember = async (target: {
+    id: string;
+    full_name: string | null;
+  }) => {
+    if (!group) return;
+    const name = (target.full_name ?? "Evenly user").trim();
+    if (group.members.some((m) => m.toLowerCase() === name.toLowerCase())) {
+      setMemberError("That person is already in the group.");
+      return;
+    }
+    setMemberBusy(true);
+    setMemberError(null);
+    try {
+      if (serverSyncedRef.current && group.id.startsWith("grp_")) {
+        try {
+          const response = await fetch(
+            `/api/groups/${encodeURIComponent(group.id)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: target.id }),
+            },
+          );
+          const json = await response.json().catch(() => null);
+          const updated = json?.data as SplitGroup | undefined;
+          if (response.ok && updated) {
+            setGroup(updated);
+            setMemberQuery("");
+            setMemberResults([]);
+            setShowAddMember(false);
+            return;
+          }
+          if (!response.ok) {
+            setMemberError(
+              json?.error?.message ?? "Could not add that person. Try again.",
+            );
+            return;
+          }
+        } catch {}
+      }
+      saveLocalMember(name);
+      setMemberQuery("");
+      setMemberResults([]);
+      setShowAddMember(false);
+    } finally {
+      setMemberBusy(false);
+    }
   };
 
   const recordUpiPaid = (via: "upi" | "cash", appName?: string) => {
@@ -232,13 +354,78 @@ function GroupPageInner() {
           <section style={{ marginTop: 18, background: "#fff", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 18, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <h2 style={{ margin: 0, fontSize: 18, fontFamily: "Playfair Display, Georgia, serif" }}>Members</h2>
-              <button type="button" onClick={() => void addMember()} style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fffaf6", color: "#1a1208", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add people</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddMember((v) => !v);
+                  setMemberError(null);
+                }}
+                aria-expanded={showAddMember}
+                style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fffaf6", color: "#1a1208", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              >
+                {showAddMember ? "Close" : "+ Add people"}
+              </button>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               {group.members.map((m) => (
                 <span key={m} style={{ padding: "8px 10px", borderRadius: 999, background: "#FBF5EF", border: "1px solid rgba(26,18,8,0.06)", fontSize: 13, color: "#3b2a1f" }}>{m}</span>
               ))}
             </div>
+            {showAddMember && (
+              <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void addMemberByName(memberQuery);
+                  }}
+                  style={{ display: "flex", gap: 8 }}
+                >
+                  <input
+                    type="text"
+                    value={memberQuery}
+                    onChange={(event) => {
+                      setMemberQuery(event.target.value);
+                      setMemberError(null);
+                    }}
+                    placeholder="Name or phone number"
+                    aria-label="Add member by name"
+                    style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(28,43,74,0.16)", fontSize: 14, background: "#fff" }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={memberBusy || !memberQuery.trim()}
+                    style={{ border: "none", background: memberQuery.trim() && !memberBusy ? "#0b1444" : "#c9c2ba", color: "#fff", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700, cursor: memberQuery.trim() && !memberBusy ? "pointer" : "default" }}
+                  >
+                    {memberBusy ? "Adding…" : "Add"}
+                  </button>
+                </form>
+                {memberError && (
+                  <p style={{ margin: 0, fontSize: 12, color: "#b04a3a" }} role="alert">{memberError}</p>
+                )}
+                {memberResults.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: "#7a6a5a", textTransform: "uppercase", letterSpacing: ".04em" }}>On Evenly</p>
+                    {memberResults
+                      .filter((user) => !group.members.some((m) => m.toLowerCase() === (user.full_name ?? "").toLowerCase()))
+                      .map((user) => (
+                        <button
+                          key={user.id}
+                          type="button"
+                          onClick={() => void addRegisteredMember(user)}
+                          disabled={memberBusy}
+                          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(217,108,74,0.18)", background: "#FFF8F1", color: "#1a1208", fontSize: 13, fontWeight: 600, cursor: "pointer", textAlign: "left" }}
+                        >
+                          <span>{user.full_name ?? "Evenly user"}</span>
+                          <span style={{ fontSize: 12, color: "#9a6a52", fontWeight: 700 }}>Add</span>
+                        </button>
+                      ))}
+                  </div>
+                )}
+                <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.45 }}>
+                  Pick someone on Evenly to add them to the group, or add a name for a person who isn’t on Evenly yet.
+                </p>
+              </div>
+            )}
           </section>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 18 }}>
@@ -290,7 +477,32 @@ function GroupPageInner() {
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#1a1208" }}>{inr(sp.amount)}</p>
-                      <p style={{ margin: "4px 0 0", fontSize: 12, color: sp.delta >= 0 ? "#5a7a5a" : "#9a6a52" }}>{sp.delta >= 0 ? `You get back ${inr(sp.delta)}` : `You owe ${inr(Math.abs(sp.delta))}`}</p>
+                      <p style={{ margin: "4px 0 0", fontSize: 12, color: sp.delta >= 0 ? "#5a7a5a" : "#9a6a52" }}>
+                        {sp.delta >= 0
+                          ? `You get back ${inr(sp.delta)}`
+                          : `${sp.paidByName && sp.paidByName !== "You" && sp.paidByName !== "Someone else" ? `You owe ${sp.paidByName}` : "You owe"} ${inr(Math.abs(sp.delta))}`}
+                      </p>
+                      {sp.delta < 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUpiTarget({
+                              title: sp.title,
+                              amount: Math.abs(sp.delta),
+                              note: `Evenly: ${sp.title}`,
+                              splitId: sp.id,
+                              payeeVpa: sp.paidByUpiVpa ?? undefined,
+                              payeeName:
+                                sp.paidByName && sp.paidByName !== "You" && sp.paidByName !== "Someone else"
+                                  ? sp.paidByName
+                                  : undefined,
+                            })
+                          }
+                          style={{ marginTop: 6, border: "1px solid rgba(26,18,8,0.12)", background: "#fffaf6", color: "#1a1208", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                        >
+                          Pay now
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))

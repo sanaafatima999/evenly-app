@@ -178,6 +178,24 @@ function scriptToLang(text: string): string | null {
 }
 
 /**
+ * Languages that share a script (Hindi and Marathi both use Devanagari). If the
+ * user is already speaking one of them we keep it instead of flip-flopping.
+ */
+const SHARED_SCRIPT_PEERS: Record<string, string[]> = {
+  "hi-IN": ["mr-IN"],
+  "mr-IN": ["hi-IN"],
+};
+
+function shouldSwitchToLang(detected: string, current: string): boolean {
+  if (detected === current) return false;
+  if (SHARED_SCRIPT_PEERS[current]?.includes(detected)) return false;
+  return true;
+}
+
+/** Cap mid-session language switches so recognition can never loop. */
+const MAX_LANG_RESTARTS = 4;
+
+/**
  * Pick the starting recognition language from the device/browser languages.
  * Indian-language phones start in their own language; everything else starts
  * with Indian English which also handles Hinglish phrases.
@@ -300,13 +318,20 @@ export default function VoiceExpenseFlow({
   const [created, setCreated] = useState<CreatedBill | null>(null);
 
   const recognitionRef = useRef<Recognition | null>(null);
-  const finalRef = useRef("");
+  /** Text locked in from earlier recognition sessions (including restarts). */
+  const committedRef = useRef("");
   const liveRef = useRef("");
+  const restartingRef = useRef(false);
+  const restartCountRef = useRef(0);
   const correctionRef = useRef(false);
   const openRef = useRef(false);
   const submitKeyRef = useRef<string | null>(null);
 
   const reset = useCallback(() => {
+    committedRef.current = "";
+    liveRef.current = "";
+    restartingRef.current = false;
+    restartCountRef.current = 0;
     setStep("listen");
     setListening(false);
     setInterim("");
@@ -336,6 +361,7 @@ export default function VoiceExpenseFlow({
   useEffect(() => {
     if (!open) {
       openRef.current = false;
+      restartingRef.current = false;
       recognitionRef.current?.abort();
       return;
     }
@@ -739,84 +765,136 @@ export default function VoiceExpenseFlow({
 
       if (!openRef.current) return;
 
-      const recognition = new Ctor();
-      recognitionRef.current = recognition;
-      finalRef.current = "";
+      committedRef.current = "";
       liveRef.current = "";
       errorRef.current = null;
+      restartingRef.current = false;
+      restartCountRef.current = 0;
       setInterim("");
       setTranscript("");
       setListening(true);
 
-      recognition.lang = langRef.current;
-      recognition.continuous = true;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event) => {
-        let finalText = finalRef.current;
-        let interimText = "";
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const result = event.results[i];
-          if (result.isFinal) finalText += `${result[0].transcript} `;
-          else interimText += result[0].transcript;
+      const startInstance = (langCode: string) => {
+        let recognition: Recognition;
+        try {
+          recognition = new Ctor();
+        } catch {
+          setError("Could not start listening. Please try again.");
+          setListening(false);
+          return;
         }
-        finalRef.current = finalText;
-        const heard = finalText.trim();
-        const live = `${finalText} ${interimText}`.trim();
-        liveRef.current = live;
-        setTranscript(heard || live);
-        setInterim(interimText);
+        recognitionRef.current = recognition;
+        recognition.lang = langCode;
+        recognition.continuous = true;
+        recognition.interimResults = true;
 
-        if (live) {
-          // If the spoken script is clearly another Indian language, remember
-          // it so the next utterance / TTS uses the right locale.
+        recognition.onresult = (event) => {
+          if (recognitionRef.current !== recognition) return;
+          let segmentFinal = "";
+          let interimText = "";
+          for (let i = 0; i < event.results.length; i += 1) {
+            const result = event.results[i];
+            if (result.isFinal) segmentFinal += `${result[0].transcript} `;
+            else interimText += result[0].transcript;
+          }
+          const heard = `${committedRef.current} ${segmentFinal}`.trim();
+          const live = `${heard} ${interimText}`.trim();
+          liveRef.current = live;
+          setTranscript(heard || live);
+          setInterim(interimText);
+
+          if (!live) return;
+
+          // If the words come back in another Indian script, restart the
+          // recogniser in that language mid-session, keeping what was heard.
           const detected = scriptToLang(live);
-          if (detected && detected !== langRef.current) {
+          if (
+            detected &&
+            shouldSwitchToLang(detected, langRef.current) &&
+            restartCountRef.current < MAX_LANG_RESTARTS
+          ) {
+            restartCountRef.current += 1;
             langRef.current = detected;
             setLang(detected);
+            committedRef.current = live;
+            liveRef.current = live;
+            restartingRef.current = true;
+            // Ignore trailing results/errors from the instance being replaced.
+            recognition.onresult = null;
+            recognition.onerror = null;
+            try {
+              recognition.stop();
+            } catch {
+              restartingRef.current = false;
+              startInstance(detected);
+            }
+            return;
           }
+
           // Live auto-fill: fill the draft as the user speaks while staying
           // on the listen screen; the review opens when they stop talking.
           applyLocalTranscript(live);
+        };
+
+        recognition.onerror = (event) => {
+          if (recognitionRef.current !== recognition) return;
+          if (restartingRef.current) return;
+          const messages: Record<string, string> = {
+            "not-allowed": "Microphone permission was blocked in this browser.",
+            "no-speech": "We didn't hear anything. Try again a little closer.",
+            "audio-capture": "No microphone was found on this device.",
+            network: "Speech recognition needs a network connection.",
+            aborted: "",
+          };
+          const message = messages[event.error] ?? `Speech error: ${event.error}`;
+          errorRef.current = message || null;
+          if (message) setError(message);
+          setListening(false);
+        };
+
+        recognition.onend = () => {
+          if (recognitionRef.current !== recognition) return;
+          if (restartingRef.current) {
+            // Intentional language switch: start the new instance with the
+            // updated locale and keep the text accumulated so far.
+            restartingRef.current = false;
+            if (openRef.current) {
+              startInstance(langRef.current);
+            } else {
+              setListening(false);
+            }
+            return;
+          }
+          setListening(false);
+          setInterim("");
+          if (!openRef.current) return;
+          const text = liveRef.current.trim();
+          if (!text) return;
+          // An explicit error (permission, no mic, network) already told the
+          // user what happened; don't also try to parse an empty/partial
+          // transcript.
+          if (errorRef.current) return;
+          void parseTranscript(text, correctionRef.current);
+        };
+
+        try {
+          recognition.start();
+        } catch {
+          restartingRef.current = false;
+          setError("Could not start listening. Please try again.");
+          setListening(false);
         }
       };
 
-      recognition.onerror = (event) => {
-        const messages: Record<string, string> = {
-          "not-allowed": "Microphone permission was blocked in this browser.",
-          "no-speech": "We didn't hear anything. Try again a little closer.",
-          "audio-capture": "No microphone was found on this device.",
-          network: "Speech recognition needs a network connection.",
-          aborted: "",
-        };
-        const message = messages[event.error] ?? `Speech error: ${event.error}`;
-        errorRef.current = message || null;
-        if (message) setError(message);
-        setListening(false);
-      };
-
-      recognition.onend = () => {
-        setListening(false);
-        setInterim("");
-        const text = (finalRef.current || liveRef.current).trim();
-        if (!text) return;
-        // A explicit error (permission, no mic, network) already told the user
-        // what happened; don't also try to parse an empty/partial transcript.
-        if (errorRef.current) return;
-        void parseTranscript(text, correctionRef.current);
-      };
-
-      try {
-        recognition.start();
-      } catch {
-        setError("Could not start listening. Please try again.");
-        setListening(false);
-      }
+      startInstance(langRef.current);
     },
     [parseTranscript, applyLocalTranscript],
   );
 
   const stopListening = useCallback(() => {
+    // If a language switch is pending, treat this as a normal stop so the
+    // transcript heard so far is finalised instead of restarting again.
+    if (restartingRef.current) restartingRef.current = false;
     recognitionRef.current?.stop();
     setListening(false);
   }, []);
@@ -1106,6 +1184,8 @@ export default function VoiceExpenseFlow({
   ]);
 
   const close = useCallback(() => {
+    openRef.current = false;
+    restartingRef.current = false;
     recognitionRef.current?.abort();
     reset();
     onClose();
@@ -1254,9 +1334,9 @@ export default function VoiceExpenseFlow({
                     )}
                   </div>
 
-                  <p className="voice-auto-lang">
+                  <p className="voice-auto-lang" aria-live="polite">
                     Listening in {LANG_LABEL[lang] ?? "English"} · switches
-                    automatically to the language you speak
+                    automatically when you speak another language
                   </p>
 
                   <div className="voice-manual-row">

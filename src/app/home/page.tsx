@@ -36,6 +36,14 @@ type Split = {
   serverId?: string;
   groupId?: string;
   groupName?: string;
+  /** True when the signed-in user paid this split. */
+  isPayer?: boolean;
+  /** Display name of whoever paid (resolved by the sync backend). */
+  paidByName?: string;
+  /** Payer's saved UPI ID — only exposed to people on this split. */
+  paidByUpiVpa?: string | null;
+  yourShareMinor?: number;
+  yourShareSettled?: boolean;
 };
 
 /** Build the shares payload the sync API expects for a local split. */
@@ -409,11 +417,25 @@ export default function HomePage() {
   }, [splits]);
 
   const pushNotification = useCallback((title: string, detail?: string) => {
+    const entry: AppNotification = {
+      id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      detail,
+      at: new Date().toISOString(),
+      read: false,
+    };
     setNotifications((prev) => {
-      const next: AppNotification[] = [{ id: String(Date.now()) + Math.random().toString(36).slice(2,7), title, detail, at: new Date().toISOString(), read: false }, ...prev].slice(0, 50);
+      const next: AppNotification[] = [entry, ...prev].slice(0, 50);
       saveNotifications(next);
       return next;
     });
+    if (syncReadyRef.current) {
+      void fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(entry),
+      }).catch(() => undefined);
+    }
   }, []);
 
   const showToast = useCallback((message: string) => {
@@ -497,11 +519,37 @@ export default function HomePage() {
         if (!first.ok) return; // not signed in to a synced account yet
         const firstJson = await first.json().catch(() => null);
         const firstData = firstJson?.data as
-          | { groups?: SplitGroup[]; splits?: Split[] }
+          | {
+              groups?: SplitGroup[];
+              splits?: Split[];
+              notifications?: AppNotification[];
+            }
           | undefined;
         if (!firstData || cancelled) return;
 
         syncReadyRef.current = true;
+
+        // 0. Alerts that only exist on this device.
+        const serverNotifIds = new Set(
+          (firstData.notifications ?? []).map((notification) => notification.id),
+        );
+        for (const notification of loadNotifications()) {
+          if (!notification?.id || serverNotifIds.has(notification.id)) continue;
+          try {
+            const response = await fetch("/api/notifications", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: notification.id,
+                title: notification.title,
+                detail: notification.detail,
+                at: notification.at,
+                read: notification.read,
+              }),
+            });
+            if (response.ok) serverNotifIds.add(notification.id);
+          } catch {}
+        }
 
         // 1. Groups that only exist on this device.
         const serverGroupIds = new Set(
@@ -555,7 +603,11 @@ export default function HomePage() {
         const after = await fetch("/api/sync", { cache: "no-store" });
         const afterJson = await after.json().catch(() => null);
         const data = afterJson?.data as
-          | { groups?: SplitGroup[]; splits?: Split[] }
+          | {
+              groups?: SplitGroup[];
+              splits?: Split[];
+              notifications?: AppNotification[];
+            }
           | undefined;
         if (!data || cancelled) return;
         if (Array.isArray(data.groups)) {
@@ -566,6 +618,13 @@ export default function HomePage() {
         }
         if (Array.isArray(data.splits)) {
           setSplits(data.splits);
+        }
+        if (Array.isArray(data.notifications)) {
+          const sorted = [...data.notifications].sort((a, b) =>
+            a.at < b.at ? 1 : -1,
+          );
+          setNotifications(sorted);
+          saveNotifications(sorted);
         }
       } catch {}
     })();
@@ -658,7 +717,26 @@ export default function HomePage() {
     const payload = g ? btoa(unescape(encodeURIComponent(JSON.stringify({ name: g.name, type: g.type, code: g.code, members: g.members })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") : "";
     const link = `${window.location.origin}/home?join=${encodeURIComponent(code)}${payload ? `&g=${payload}` : ""}`;
     try { await navigator.clipboard.writeText(link); showToast("Group link copied."); }
-    catch { window.prompt("Copy this group link:", link); }
+    catch {
+      try {
+        const area = document.createElement("textarea");
+        area.value = link;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(area);
+        showToast(
+          copied
+            ? "Group link copied."
+            : "Couldn’t copy automatically. Share the group code instead.",
+        );
+      } catch {
+        showToast("Couldn’t copy automatically. Share the group code instead.");
+      }
+    }
   }, [groups, showToast]);
 
 
@@ -669,6 +747,27 @@ export default function HomePage() {
       saveNotifications(next);
       return next;
     });
+    if (syncReadyRef.current) {
+      void fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark_all_read" }),
+      }).catch(() => undefined);
+    }
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setNotifications(() => {
+      try { localStorage.setItem(NOTIF_KEY, "[]"); } catch {}
+      return [];
+    });
+    if (syncReadyRef.current) {
+      void fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear" }),
+      }).catch(() => undefined);
+    }
   }, []);
   const [greetingName, setGreetingName] = useState("");
 
@@ -686,10 +785,12 @@ export default function HomePage() {
     message: contactsMessage,
     error: contactsError,
     canUsePicker: canUseContactPicker,
+    pickerDenied: contactsPickerDenied,
     syncDevice: syncDeviceContacts,
     importContacts,
   } = usePayContacts();
   const contactFileRef = useRef<HTMLInputElement | null>(null);
+  const contactsPickerReady = canUseContactPicker && !contactsPickerDenied;
 
   // Read the greeting name on the client (after mount) so the prerendered
   // shell stays stable and never invents a name when none is stored.
@@ -798,12 +899,12 @@ export default function HomePage() {
   const closePayeePicker = useCallback(() => setPayeeService(null), []);
 
   const handleSyncContacts = useCallback(async () => {
-    if (canUseContactPicker) {
+    if (contactsPickerReady) {
       await syncDeviceContacts();
       return;
     }
     contactFileRef.current?.click();
-  }, [canUseContactPicker, syncDeviceContacts]);
+  }, [contactsPickerReady, syncDeviceContacts]);
 
   const handleContactFile = useCallback(
     async (file: File | null) => {
@@ -1157,6 +1258,67 @@ export default function HomePage() {
 
   const SheetArt = sheetCard?.Art;
 
+  const contactSyncControls = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {contactsPickerReady ? (
+          <button
+            type="button"
+            className="home-filter-clear"
+            style={{ padding: "8px 12px" }}
+            onClick={() => void handleSyncContacts()}
+            disabled={contactsSyncing}
+          >
+            {contactsSyncing ? "Syncing…" : "Sync phone contacts"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="home-filter-clear"
+            style={{ padding: "8px 12px" }}
+            onClick={() => contactFileRef.current?.click()}
+            disabled={contactsSyncing}
+          >
+            {contactsSyncing ? "Importing…" : "Import .vcf file"}
+          </button>
+        )}
+        {contactsPickerReady && (
+          <button
+            type="button"
+            className="home-filter-clear"
+            style={{ padding: "8px 12px" }}
+            onClick={() => contactFileRef.current?.click()}
+            disabled={contactsSyncing}
+          >
+            Import .vcf
+          </button>
+        )}
+      </div>
+      {contactsPickerDenied && (
+        <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
+          Contacts access is blocked in this browser. Import a .vcf file, or allow contacts in your browser&apos;s site settings.
+        </p>
+      )}
+      {contactsMessage && (
+        <p style={{ margin: 0, fontSize: 11, color: "#4a7a5a" }}>{contactsMessage}</p>
+      )}
+      {contactsError && (
+        <p style={{ margin: 0, fontSize: 11, color: "#b04a3a" }}>{contactsError}</p>
+      )}
+      <input
+        ref={contactFileRef}
+        type="file"
+        accept=".vcf,text/vcard"
+        style={{ display: "none" }}
+        onChange={(event) => {
+          const file = event.target.files?.[0] ?? null;
+          event.target.value = "";
+          void handleContactFile(file);
+        }}
+      />
+    </div>
+  );
+
   return (
     <MotionConfig reducedMotion="never">
       <div className="home-screen">
@@ -1415,14 +1577,30 @@ export default function HomePage() {
                                     </span>
                                     <span className="home-balance-row-info">
                                       <strong>{s.title}</strong>
-                                      <small>To repay</small>
+                                      <small>
+                                        {s.paidByName && s.paidByName !== "You" && s.paidByName !== "Someone else"
+                                          ? `To repay ${s.paidByName}`
+                                          : "To repay"}
+                                      </small>
                                     </span>
                                     <span className="home-balance-row-right">
                                       <strong className="home-balance-row-amount home-balance-row-amount--owe">-{inr(amt)}</strong>
                                       <button
                                         type="button"
                                         className="home-balance-pay-btn"
-                                        onClick={() => setUpiTarget({ title: s.title, amount: amt, note: `Evenly: ${s.title}`, splitId: s.id })}
+                                        onClick={() =>
+                                          setUpiTarget({
+                                            title: s.title,
+                                            amount: amt,
+                                            note: `Evenly: ${s.title}`,
+                                            splitId: s.id,
+                                            payeeVpa: s.paidByUpiVpa ?? undefined,
+                                            payeeName:
+                                              s.paidByName && s.paidByName !== "You" && s.paidByName !== "Someone else"
+                                                ? s.paidByName
+                                                : undefined,
+                                          })
+                                        }
                                       >
                                         Pay now
                                       </button>
@@ -1501,7 +1679,7 @@ export default function HomePage() {
                       <h2 className="home-section-title" style={{ margin: 0 }}>Alerts</h2>
                       <p style={{ margin: "6px 0 0", fontSize: 13, color: "#7a6a5a" }}>Your activity, splits, groups, and offers.</p>
                     </div>
-                    <button type="button" onClick={() => setNotifications(() => { try { localStorage.setItem("evenly-notifications","[]"); } catch {} return []; })} style={{ border: "none", background: "transparent", color: "#9a6a52", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Clear all</button>
+                    <button type="button" onClick={clearNotifications} style={{ border: "none", background: "transparent", color: "#9a6a52", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Clear all</button>
                   </div>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -1933,8 +2111,8 @@ export default function HomePage() {
                     </select>
                     {contacts.length === 0 && (
                       <span className="home-field-hint">
-                        No contacts yet. Close this and sync your phone
-                        contacts under “People you can pay”.
+                        No contacts yet. Sync your phone contacts from
+                        Profile → Friends &amp; contacts, or import a .vcf file.
                       </span>
                     )}
                   </label>
@@ -2020,6 +2198,8 @@ export default function HomePage() {
                   Choose a contact for {payeeService.toLowerCase()}.
                 </p>
 
+                {contactSyncControls}
+
                 {contacts.length > 0 ? (
                   <div className="home-payee-list">
                     {contacts.map((person) => (
@@ -2029,10 +2209,14 @@ export default function HomePage() {
                         className="home-payee"
                         disabled={!person.registered}
                         onClick={() => {
-                          showToast(
-                            `Selected ${person.name} for ${payeeService}`,
-                          );
                           closePayeePicker();
+                          setUpiTarget({
+                            title: `Pay ${person.name}`,
+                            amount: 0,
+                            note: "Evenly payment",
+                            payeeVpa: person.upiVpa ?? undefined,
+                            payeeName: person.name,
+                          });
                         }}
                       >
                         <span className="home-person-avatar" aria-hidden="true">
@@ -2511,8 +2695,46 @@ export default function HomePage() {
                   </div>
                   <div className="home-sheet-preview">
                     <span>Your share</span>
-                    <strong>{inr(perPerson)} · you get back {inr(Math.max(0, selectedSplit.delta))}</strong>
+                    <strong>
+                      {inr(perPerson)} ·{" "}
+                      {selectedSplit.delta < 0
+                        ? `you owe ${inr(Math.abs(selectedSplit.delta))}`
+                        : `you get back ${inr(Math.max(0, selectedSplit.delta))}`}
+                    </strong>
                   </div>
+                  {selectedSplit.delta < 0 && (
+                    <>
+                      <div className="home-sheet-preview" style={{ marginTop: 0 }}>
+                        <span>Paid by</span>
+                        <strong>
+                          {selectedSplit.paidByName && selectedSplit.paidByName !== "You" && selectedSplit.paidByName !== "Someone else"
+                            ? selectedSplit.paidByName
+                            : "Someone else"}
+                        </strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="home-sheet-submit"
+                        onClick={() => {
+                          const target = selectedSplit;
+                          setSelectedSplit(null);
+                          setUpiTarget({
+                            title: target.title,
+                            amount: Math.abs(target.delta),
+                            note: `Evenly: ${target.title}`,
+                            splitId: target.id,
+                            payeeVpa: target.paidByUpiVpa ?? undefined,
+                            payeeName:
+                              target.paidByName && target.paidByName !== "You" && target.paidByName !== "Someone else"
+                                ? target.paidByName
+                                : undefined,
+                          });
+                        }}
+                      >
+                        Pay now
+                      </button>
+                    </>
+                  )}
                 </div>
               </motion.div>
             </motion.div>

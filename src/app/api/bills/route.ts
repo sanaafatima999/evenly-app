@@ -1,6 +1,8 @@
 import { asString, getAuthUser, jsonError, jsonOk, readJson } from "~/lib/api/helpers";
 import { getSessionUser } from "~/lib/server/auth";
 import {
+  addNotification,
+  formatInrMinor,
   newId,
   readDb,
   withDb,
@@ -164,6 +166,23 @@ export async function POST(request: Request) {
         createdAt: now,
       };
       store.splits.push(split);
+      const payerName =
+        store.users.find((entry) => entry.id === sessionId)?.name ?? "Someone";
+      for (const share of shares) {
+        if (
+          !share.userId ||
+          share.userId === sessionId ||
+          share.amountMinor <= 0
+        ) {
+          continue;
+        }
+        addNotification(
+          store,
+          share.userId,
+          "New split added",
+          `${payerName} added “${title}” · your share ${formatInrMinor(share.amountMinor)}`,
+        );
+      }
       return split;
     });
 

@@ -5,7 +5,11 @@ import {
   mapGroup,
   mapSplitForUser,
 } from "~/lib/server/auth";
-import { publicUser, readDb } from "~/lib/server/store";
+import {
+  notificationsForUser,
+  publicUser,
+  readDb,
+} from "~/lib/server/store";
 
 /**
  * GET /api/sync — everything the signed-in user can see:
@@ -24,11 +28,13 @@ export async function GET() {
   const splits = db.splits
     .filter((split) => canSeeSplit(split, user.id))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .map((split) => mapSplitForUser(split, user.id));
+    .map((split) => mapSplitForUser(split, user.id, db));
+  const notifications = notificationsForUser(db, user.id);
 
   return jsonOk({
     user: publicUser(user),
     groups,
     splits,
+    notifications,
   });
 }

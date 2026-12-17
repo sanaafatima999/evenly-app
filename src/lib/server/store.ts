@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  createHmac,
   randomBytes,
   randomUUID,
   scryptSync,
@@ -70,12 +71,40 @@ export interface DbSplit {
   createdAt: string;
 }
 
+/**
+ * A synced contact. Raw phone numbers are never stored: only an HMAC of the
+ * normalised number plus the last 4 digits for display.
+ */
+export interface DbContact {
+  id: string;
+  ownerId: string;
+  name: string;
+  phoneHash: string;
+  phoneLast4: string;
+  matchedUserId: string | null;
+  createdAt: string;
+}
+
+export interface DbNotification {
+  id: string;
+  userId: string;
+  title: string;
+  detail: string | null;
+  at: string;
+  read: boolean;
+}
+
 export interface Db {
   users: DbUser[];
   sessions: DbSession[];
   groups: DbGroup[];
   splits: DbSplit[];
+  contacts: DbContact[];
+  notifications: DbNotification[];
 }
+
+const MAX_NOTIFICATIONS_PER_USER = 50;
+const MAX_CONTACTS_PER_USER = 3000;
 
 const KV_URL = (
   process.env.UPSTASH_REDIS_REST_URL ??
@@ -102,7 +131,14 @@ export function syncDurable(): boolean {
 }
 
 function emptyDb(): Db {
-  return { users: [], sessions: [], groups: [], splits: [] };
+  return {
+    users: [],
+    sessions: [],
+    groups: [],
+    splits: [],
+    contacts: [],
+    notifications: [],
+  };
 }
 
 function parseDb(raw: string | null | undefined): Db {
@@ -114,6 +150,10 @@ function parseDb(raw: string | null | undefined): Db {
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       groups: Array.isArray(parsed.groups) ? parsed.groups : [],
       splits: Array.isArray(parsed.splits) ? parsed.splits : [],
+      contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
+      notifications: Array.isArray(parsed.notifications)
+        ? parsed.notifications
+        : [],
     };
   } catch {
     return emptyDb();
@@ -233,6 +273,106 @@ export function newGroupCode(): string {
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+/** Last 10 digits of a phone number, used for hashing and matching. */
+export function normalizePhoneDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+function contactHashSecret(): string {
+  return (
+    process.env.CONTACT_HASH_SECRET ??
+    process.env.UPSTASH_REDIS_REST_TOKEN ??
+    process.env.KV_REST_API_TOKEN ??
+    "evenly-local-contact-hash"
+  );
+}
+
+/**
+ * HMAC-SHA256 of the normalised phone digits. Used both when storing an
+ * imported contact and when matching against a registered user's phone, so
+ * the raw contact number never leaves the device / never lands in storage.
+ */
+export function hashPhone(phone: string): string {
+  const digits = normalizePhoneDigits(phone);
+  if (digits.length < 8) return "";
+  return createHmac("sha256", contactHashSecret())
+    .update(digits)
+    .digest("hex");
+}
+
+export function phoneLast4(phone: string): string {
+  const digits = normalizePhoneDigits(phone);
+  return digits.slice(-4);
+}
+
+/** Add a notification for a user, keeping each user's feed bounded. */
+export function addNotification(
+  db: Db,
+  userId: string,
+  title: string,
+  detail: string | null = null,
+): DbNotification {
+  const entry: DbNotification = {
+    id: newId("ntf"),
+    userId,
+    title: title.slice(0, 120),
+    detail: detail ? detail.slice(0, 280) : null,
+    at: new Date().toISOString(),
+    read: false,
+  };
+  db.notifications.push(entry);
+  const mine = db.notifications.filter((item) => item.userId === userId);
+  if (mine.length > MAX_NOTIFICATIONS_PER_USER) {
+    const keep = new Set(
+      mine.slice(-MAX_NOTIFICATIONS_PER_USER).map((item) => item.id),
+    );
+    db.notifications = db.notifications.filter(
+      (item) => item.userId !== userId || keep.has(item.id),
+    );
+  }
+  return entry;
+}
+
+export function notificationsForUser(db: Db, userId: string) {
+  return db.notifications
+    .filter((item) => item.userId === userId)
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .slice(0, MAX_NOTIFICATIONS_PER_USER)
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      detail: item.detail ?? undefined,
+      at: item.at,
+      read: item.read,
+    }));
+}
+
+export function trimContacts(db: Db, ownerId: string) {
+  const mine = db.contacts.filter((item) => item.ownerId === ownerId);
+  if (mine.length > MAX_CONTACTS_PER_USER) {
+    const keep = new Set(mine.slice(-MAX_CONTACTS_PER_USER).map((item) => item.id));
+    db.contacts = db.contacts.filter(
+      (item) => item.ownerId !== ownerId || keep.has(item.id),
+    );
+  }
+  return mine.length > MAX_CONTACTS_PER_USER
+    ? MAX_CONTACTS_PER_USER
+    : mine.length;
+}
+
+export function formatInrMinor(minor: number): string {
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 2,
+    }).format(minor / 100);
+  } catch {
+    return `₹${(minor / 100).toFixed(2)}`;
+  }
 }
 
 export function publicUser(user: DbUser) {

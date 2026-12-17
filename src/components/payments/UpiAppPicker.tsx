@@ -8,6 +8,8 @@ export type UpiTarget = {
   amount: number;
   note?: string;
   payeeVpa?: string;
+  /** Name of the person receiving the money (used as `pn` in UPI links). */
+  payeeName?: string;
   splitId?: number;
 };
 
@@ -71,7 +73,12 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
       showToast?.("Enter amount first.");
       return;
     }
-    const query = buildUpiQuery(numeric, note, vpaInput, "Payment");
+    const query = buildUpiQuery(
+      numeric,
+      note,
+      vpaInput,
+      target?.payeeName?.trim() || "Payment",
+    );
     const link = app.href(query);
     setOpenedApp(app.name);
     notify?.(
@@ -131,6 +138,13 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                 Choose a UPI app to complete this payment. Evenly won’t hold or move money — the app opens outside Evenly with the amount pre-filled.
               </p>
 
+              {target.payeeName && target.payeeName !== "Payment" && (
+                <p style={{ margin: 0, fontSize: 12, color: "#6b5a4a", lineHeight: 1.45 }}>
+                  Paying <strong>{target.payeeName}</strong>
+                  {target.payeeVpa ? " · UPI ID filled in below" : " · no UPI ID saved yet"}
+                </p>
+              )}
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <label className="home-field">
                   <span>Amount (₹)</span>
@@ -144,7 +158,7 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                   />
                 </label>
                 <label className="home-field">
-                  <span>UPI ID (optional)</span>
+                  <span>{target.payeeName && target.payeeName !== "Payment" ? `Payee UPI ID (optional)` : "UPI ID (optional)"}</span>
                   <input
                     type="text"
                     value={vpaInput}
@@ -154,6 +168,12 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                   />
                 </label>
               </div>
+
+              {target.payeeName && target.payeeName !== "Payment" && !vpaInput.trim() && (
+                <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
+                  {target.payeeName} hasn’t saved a UPI ID yet. Enter it above if you know it, or pay them using their number in your UPI app and record it below.
+                </p>
+              )}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 {UPI_APPS.map((app) => (

@@ -31,6 +31,17 @@ export async function DELETE() {
     db.sessions = db.sessions.filter(
       (session) => session.userId !== sessionUser.id,
     );
+    db.contacts = db.contacts.filter(
+      (contact) => contact.ownerId !== sessionUser.id,
+    );
+    db.notifications = db.notifications.filter(
+      (notification) => notification.userId !== sessionUser.id,
+    );
+    for (const split of db.splits) {
+      for (const share of split.shares) {
+        if (share.userId === sessionUser.id) share.userId = null;
+      }
+    }
     // Remove the deleted account from group membership; keep their name as a
     // guest label so other members still see who was in the group.
     for (const group of db.groups) {

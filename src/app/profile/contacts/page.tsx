@@ -13,10 +13,12 @@ export default function ContactsPage() {
     message,
     error,
     canUsePicker,
+    pickerDenied,
     syncDevice,
     importContacts,
     reload,
   } = usePayContacts();
+  const pickerReady = canUsePicker && !pickerDenied;
   const [filter, setFilter] = useState("");
 
   const filtered = contacts.filter((c) =>
@@ -50,15 +52,26 @@ export default function ContactsPage() {
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
-          <button
-            type="button"
-            className="profile-save-btn"
-            onClick={syncDevice}
-            disabled={syncing}
-          >
-            {syncing ? "Syncing…" : canUsePicker ? "Sync device contacts" : "Import .vcf file"}
-          </button>
-          {canUsePicker && (
+          {pickerReady ? (
+            <button
+              type="button"
+              className="profile-save-btn"
+              onClick={syncDevice}
+              disabled={syncing}
+            >
+              {syncing ? "Syncing…" : "Sync device contacts"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="profile-save-btn"
+              onClick={handleVcfImport}
+              disabled={syncing}
+            >
+              {syncing ? "Importing…" : "Import .vcf file"}
+            </button>
+          )}
+          {pickerReady && (
             <button type="button" className="profile-save-btn" style={{ background: "transparent", color: "#1a1208", border: "1px solid rgba(26,18,8,0.14)" }} onClick={handleVcfImport} disabled={syncing}>
               Import .vcf
             </button>
@@ -67,6 +80,12 @@ export default function ContactsPage() {
             Refresh
           </button>
         </div>
+
+        {pickerDenied && (
+          <p className="profile-note is-info" role="status" style={{ marginTop: 10 }}>
+            Contacts access is blocked in this browser. Allow it in your browser&apos;s site settings to use the phone contact picker, or import a .vcf file above.
+          </p>
+        )}
 
         {message && <p className="profile-note profile-note--ok" role="status">{message}</p>}
         {error && <p className="profile-note profile-note--error" role="alert">{error}</p>}
@@ -131,8 +150,7 @@ export default function ContactsPage() {
                       if (navigator.share) {
                         try { await navigator.share({ title: "Join Evenly", text }); } catch { /* cancelled */ }
                       } else {
-                        await navigator.clipboard?.writeText(text);
-                        alert("Invite link copied.");
+                        await navigator.clipboard?.writeText(text).catch(() => undefined);
                       }
                     }}
                     style={{ fontSize: 12, fontWeight: 600, padding: "6px 12px", borderRadius: 999, background: "#fff8ef", color: "#8a5a1a", border: "1px solid rgba(138,90,26,0.2)", cursor: "pointer" }}

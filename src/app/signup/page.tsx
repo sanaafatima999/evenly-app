@@ -16,6 +16,8 @@ function persistLocalSession(profile: { email: string; name?: string; phone?: st
     if (owner && owner.toLowerCase() !== profile.email.trim().toLowerCase()) {
       localStorage.removeItem("evenly-splits");
       localStorage.removeItem("evenly-groups");
+      localStorage.removeItem("evenly-notifications");
+      localStorage.removeItem("evenly-contacts");
     }
     localStorage.setItem("evenly-local-owner", profile.email.trim());
   } catch {}

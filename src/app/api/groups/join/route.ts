@@ -5,7 +5,7 @@ import {
   unauthorized,
 } from "~/lib/api/helpers";
 import { getSessionUser, mapGroup } from "~/lib/server/auth";
-import { withDb } from "~/lib/server/store";
+import { addNotification, withDb } from "~/lib/server/store";
 
 function extractCode(raw: string): string {
   const match =
@@ -28,6 +28,14 @@ export async function POST(request: Request) {
     if (!found) return null;
     if (!found.memberIds.includes(user.id)) {
       found.memberIds.push(user.id);
+      if (found.ownerId !== user.id) {
+        addNotification(
+          db,
+          found.ownerId,
+          "Someone joined your group",
+          `${user.name} joined “${found.name}” using its invite code.`,
+        );
+      }
     }
     return mapGroup(found, db);
   });
