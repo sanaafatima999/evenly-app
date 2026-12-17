@@ -752,19 +752,9 @@ export default function VoiceExpenseFlow({
       setError(null);
       correctionRef.current = correcting;
 
-      // Request microphone permission first so Android shows a clear prompt.
-      try {
-        if (navigator.mediaDevices?.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach((track) => track.stop());
-        }
-      } catch (err) {
-        const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "";
-        if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
-          setError("Microphone permission was blocked. Allow microphone access in your browser settings, or enter the expense manually.");
-          return;
-        }
-        // For other errors (no device, etc.) keep going and let SpeechRecognition report the real issue.
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        setError("Microphone needs a secure (HTTPS) connection. Open the Evenly site on HTTPS and try again.");
+        return;
       }
 
       if (!openRef.current) return;
@@ -791,6 +781,7 @@ export default function VoiceExpenseFlow({
         recognition.lang = langCode;
         recognition.continuous = true;
         recognition.interimResults = true;
+        try { (recognition as unknown as { maxAlternatives: number }).maxAlternatives = 1; } catch {}
 
         recognition.onresult = (event) => {
           if (recognitionRef.current !== recognition) return;
