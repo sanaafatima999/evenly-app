@@ -3867,20 +3867,23 @@
   }
   .home-sheet-preview {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px 12px;
     padding: 11px 14px;
     border-radius: 16px;
     background: #fdece4;
     color: #8a4a32;
     font-size: 11.5px;
-    line-height: 1.35;
+    line-height: 1.4;
+    flex-wrap: wrap;
   }
+  .home-sheet-preview > span { min-width: 0; }
   .home-sheet-preview strong {
     color: #0b1444;
     font-weight: 700;
     text-align: right;
+    margin-left: auto;
   }
   .home-sheet-submit {
     height: 52px;
@@ -4317,12 +4320,15 @@
   }
   .home-scanflow-block-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 6px 10px;
     font-size: 12.5px;
     color: #0b1444;
+    flex-wrap: wrap;
   }
+  .home-scanflow-block-head > * { min-width: 0; }
+  .home-scanflow-block-head span { margin-left: auto; text-align: right; }
   .home-scanflow-link {
     appearance: none;
     border: none;

@@ -55,6 +55,9 @@ function GroupPageInner() {
   >([]);
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState<string | null>(null);
+  const [editingGroup, setEditingGroup] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editType, setEditType] = useState("Friends");
 
   useEffect(() => {
     let cancelled = false;
@@ -347,11 +350,69 @@ function GroupPageInner() {
         </div>
       ) : (
         <>
-          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#9a6a52", textTransform: "uppercase", letterSpacing: ".05em" }}>{group.type} group</p>
-          <h1 style={{ margin: "6px 0 4px", fontSize: 32, lineHeight: 1.1, fontFamily: "Playfair Display, Georgia, serif" }}>{group.name}</h1>
-          <p style={{ margin: 0, fontSize: 13, color: "#6b5a4a" }}>Code: {group.code} · {membersCount} member(s)</p>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#9a6a52", textTransform: "uppercase", letterSpacing: ".05em" }}>{group.type} group</p>
+              {!editingGroup ? (
+                <h1 style={{ margin: "6px 0 4px", fontSize: 32, lineHeight: 1.1, fontFamily: "Playfair Display, Georgia, serif" }}>{group.name}</h1>
+              ) : (
+                <div style={{ display: "grid", gap: 8, marginTop: 8, maxWidth: 360 }}>
+                  <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Group name" style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(26,18,8,0.14)", fontSize: 15 }} />
+                  <select value={editType} onChange={(e) => setEditType(e.target.value)} style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(26,18,8,0.14)", fontSize: 14, background: "#fff" }}>
+                    <option>Friends</option><option>Flatmates</option><option>Office</option><option>Other</option>
+                  </select>
+                </div>
+              )}
+              <p style={{ margin: 0, fontSize: 13, color: "#6b5a4a" }}>Code: {group.code} · {membersCount} member(s)</p>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+              {!editingGroup ? (
+                <button type="button" onClick={() => { setEditName(group.name); setEditType(group.type || "Friends"); setEditingGroup(true); }} style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fff", color: "#1a1208", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Edit</button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => {
+                    const name = editName.trim() || group.name;
+                    const type = editType.trim() || group.type;
+                    const updated = { ...group, name, type };
+                    setGroup(updated);
+                    try {
+                      const raw = localStorage.getItem(GROUPS_KEY);
+                      const groups = raw ? JSON.parse(raw) : [];
+                      localStorage.setItem(GROUPS_KEY, JSON.stringify(groups.map((g: any) => g.id === group.id ? { ...g, name, type } : g)));
+                    } catch {}
+                    try {
+                      const rawS = localStorage.getItem(SPLITS_KEY);
+                      const sp = rawS ? JSON.parse(rawS) : [];
+                      localStorage.setItem(SPLITS_KEY, JSON.stringify(sp.map((x: any) => (x.groupId === group.id || x.groupName === group.name) ? { ...x, groupName: name } : x)));
+                      setSplits((prev) => prev.map((x) => (x.groupId === group.id || x.groupName === group.name) ? { ...x, groupName: name } : x));
+                    } catch {}
+                    setEditingGroup(false);
+                    setNotice("Group updated.");
+                    setTimeout(() => setNotice(null), 1800);
+                  }} style={{ border: "none", background: "#0b1444", color: "#fff", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Save</button>
+                  <button type="button" onClick={() => setEditingGroup(false)} style={{ border: "1px solid rgba(26,18,8,0.12)", background: "#fff", color: "#1a1208", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                </>
+              )}
+            </div>
+          </div>
+          {editingGroup && (
+            <div style={{ marginTop: 10 }}>
+              <button type="button" onClick={() => {
+                if (!confirm("Delete this group? This removes it from this device.")) return;
+                try {
+                  const raw = localStorage.getItem(GROUPS_KEY);
+                  const groups = raw ? JSON.parse(raw) : [];
+                  localStorage.setItem(GROUPS_KEY, JSON.stringify(groups.filter((g: any) => g.id !== group.id)));
+                  const rawS = localStorage.getItem(SPLITS_KEY);
+                  const sp = rawS ? JSON.parse(rawS) : [];
+                  localStorage.setItem(SPLITS_KEY, JSON.stringify(sp.filter((x: any) => x.groupId !== group.id && x.groupName !== group.name)));
+                } catch {}
+                window.location.href = "/home";
+              }} style={{ border: "1px solid rgba(192,57,43,0.25)", background: "#fff5f4", color: "#b03a2e", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Delete group</button>
+            </div>
+          )}
 
-          <section style={{ marginTop: 18, background: "#fff", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 18, padding: 16 }}>
+<section style={{ marginTop: 18, background: "#fff", border: "1px solid rgba(26,18,8,0.08)", borderRadius: 18, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <h2 style={{ margin: 0, fontSize: 18, fontFamily: "Playfair Display, Georgia, serif" }}>Members</h2>
               <button

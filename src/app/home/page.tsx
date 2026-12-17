@@ -1817,16 +1817,18 @@ export default function HomePage() {
                     </p>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      {visibleGroups.map((g) => (
-                        <div key={g.id} className="home-bill" style={{ alignItems: "center", cursor: "pointer" }} onClick={() => { window.location.href = `/group?id=${encodeURIComponent(g.id)}`; }}>
-                          <div style={{ minWidth: 0 }}>
+                                            {visibleGroups.map((g) => (
+                        <div key={g.id} className="home-bill" style={{ alignItems: "center", cursor: "pointer" }} role="button" tabIndex={0} onClick={() => { window.location.href = `/group?id=${encodeURIComponent(g.id)}`; }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); window.location.href = `/group?id=${encodeURIComponent(g.id)}`; } }}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
                             <div className="home-bill-label" style={{ fontWeight: 700 }}>{g.name}</div>
-                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} Ã‚Â· Code: {g.code} Ã‚Â· {g.members.length} member(s)</div>
+                            <div style={{ fontSize: 12, color: "#7a6a5a", marginTop: 4 }}>{g.type} · Code: {g.code} · {g.members.length} member(s)</div>
                           </div>
-                          <button type="button" className="home-filter-clear" onClick={(e) => { e.stopPropagation(); void copyGroupLink(g.code); }} style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Copy link</button>
+                          <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+                            <span style={{ fontSize: 12, color: "#9a6a52", fontWeight: 700 }}>Open</span>
+                            <button type="button" className="home-filter-clear" onClick={(e) => { e.stopPropagation(); void copyGroupLink(g.code); }} style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Copy link</button>
+                          </div>
                         </div>
-                      ))}
-                    </div>
+                      ))}                    </div>
                   )}
                 </section>
 
@@ -2491,7 +2493,7 @@ export default function HomePage() {
                     <form className="home-sheet-form" onSubmit={handleAddSplit}>
                       <div className="home-sheet-preview" style={{ marginTop: 0 }}>
                         <span>
-                          {people} {people === 1 ? "person" : "people"} Ã‚Â·{" "}
+                          {people} {people === 1 ? "person" : "people"} · {" "}
                           {splitMode === "custom" ? "Custom split" : "Equal split"}
                         </span>
                         <strong>
@@ -2539,7 +2541,7 @@ export default function HomePage() {
                             onClick={() => setSplitPeople((p) => Math.max(2, p - 1))}
                             aria-label="Decrease people"
                           >
-                            Ã¢Ë†â€™
+                            −
                           </button>
                           <span className="split-hub-stepper-val" style={{ minWidth: 28, textAlign: "center" }}>
                             {people}
