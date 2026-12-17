@@ -71,6 +71,22 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
     }
   };
 
+  const copyUpiLink = async () => {
+    if (!valid) { showToast?.("Enter amount first."); return; }
+    const link = buildUpiQuery(numeric, note, vpaInput, target?.payeeName?.trim() || "Payment");
+    const uri = `upi://pay?${link}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: target?.title || "Evenly payment", text: `UPI payment: ${target?.title || "Split"}`, url: uri });
+        return;
+      }
+      await navigator.clipboard?.writeText(uri);
+      showToast?.("UPI link copied.");
+    } catch {
+      try { await navigator.clipboard?.writeText(uri); showToast?.("UPI link copied."); } catch { showToast?.("Couldn't share. Open your UPI app manually."); }
+    }
+  };
+
   useEffect(() => {
     if (!open || !target) return;
     setAmountInput(target.amount > 0 ? String(Math.round(target.amount)) : "");
@@ -195,16 +211,27 @@ export default function UpiAppPicker({ open, target, onClose, onRecordPaid, noti
                 </label>
               </div>
 
-              {vpaInput.trim() && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {vpaInput.trim() && (
+                  <button
+                    type="button"
+                    className="home-filter-clear"
+                    onClick={() => void copyVpa()}
+                    style={{ padding: "8px 12px" }}
+                  >
+                    {copied ? "UPI ID copied" : "Copy UPI ID"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="home-filter-clear"
-                  onClick={() => void copyVpa()}
-                  style={{ padding: "8px 12px", justifySelf: "start" }}
+                  onClick={() => void copyUpiLink()}
+                  disabled={!valid}
+                  style={{ padding: "8px 12px" }}
                 >
-                  {copied ? "UPI ID copied" : "Copy UPI ID"}
+                  Share / copy UPI link
                 </button>
-              )}
+              </div>
 
               {target.payeeName && target.payeeName !== "Payment" && !vpaInput.trim() && (
                 <p style={{ margin: 0, fontSize: 11, color: "#9a6a52", lineHeight: 1.45 }}>
