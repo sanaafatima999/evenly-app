@@ -331,11 +331,11 @@ function VillaStack() {
         <div className="ob-price-pill">
           <div className="ob-price-col">
             <span className="ob-price-label">Others</span>
-            <span className="ob-price-old">Γé╣16,500</span>
+            <span className="ob-price-old">₹16,500</span>
           </div>
           <div className="ob-price-col ob-price-col--crew">
             <span className="ob-price-tag">Evenly</span>
-            <span className="ob-price-new">Γé╣12,500</span>
+            <span className="ob-price-new">₹12,500</span>
           </div>
         </div>
       </motion.div>
@@ -370,7 +370,7 @@ function FoodFriendsStage() {
           </div>
           <div className="ob-food-meta">
             <span className="ob-food-name">Dinner at Vinayak</span>
-            <span className="ob-food-price">Γé╣1,200</span>
+            <span className="ob-food-price">₹1,200</span>
           </div>
         </motion.div>
 
@@ -394,7 +394,7 @@ function FoodFriendsStage() {
         <div className="ob-split-top">
           <div className="ob-split-heading">
             <span className="ob-split-eyebrow">Bill split</span>
-            <span className="ob-split-title">4 people ┬╖ Γé╣1,200</span>
+            <span className="ob-split-title">4 people · ₹1,200</span>
           </div>
           <span className="ob-split-badge">1 tap</span>
         </div>
@@ -409,11 +409,11 @@ function FoodFriendsStage() {
         <div className="ob-split-foot">
           <div className="ob-split-col">
             <span>Each share</span>
-            <strong>Γé╣300</strong>
+            <strong>₹300</strong>
           </div>
           <div className="ob-split-col ob-split-col--back">
             <span>Back to you</span>
-            <strong>+Γé╣900</strong>
+            <strong>+₹900</strong>
           </div>
         </div>
       </motion.div>
@@ -471,11 +471,11 @@ function StayGiftFeed() {
           <div className="ob-receipt-body">
             <div className="ob-receipt-row">
               <span className="ob-receipt-label">Evenly exclusive rate</span>
-              <span className="ob-receipt-rate">Γé╣6,000</span>
+              <span className="ob-receipt-rate">₹6,000</span>
             </div>
             <div className="ob-receipt-row ob-receipt-total">
               <span>Total</span>
-              <span>Γé╣6,000</span>
+              <span>₹6,000</span>
             </div>
           </div>
         </div>

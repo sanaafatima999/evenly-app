@@ -1378,6 +1378,10 @@ export default function HomePage() {
           <span className="home-orb home-orb--one" />
           <span className="home-orb home-orb--two" />
         </div>
+        <div className="home-airplane" aria-hidden="true">
+          <span className="home-airplane-emoji">✈️</span>
+        </div>
+
         <div className="home-inner">
           <header className="home-header">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
