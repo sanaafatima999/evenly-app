@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -105,14 +105,9 @@ const CATEGORY_OPTIONS = [
   ["food", "Food"],
   ["cabs", "Cabs"],
   ["shopping", "Shopping"],
-  ["movies", "Movies"],
   ["bills", "Bills"],
-  ["hotels", "Hotels"],
-  ["flights", "Flights"],
-  ["stays", "Stays"],
-  ["forex", "Forex"],
+  ["groceries", "Groceries"],
   ["hospital", "Hospital"],
-  ["visa", "Visa"],
   ["other", "Other"],
 ] as const;
 
@@ -548,8 +543,8 @@ export default function VoiceExpenseFlow({
     const lower = t.toLowerCase();
     const cat = /dinner|lunch|food|breakfast|coffee|pizza|restaurant|biryani|snack/.test(lower) ? "food"
       : /cab|uber|ola|taxi|train|bus|flight|auto|metro|ride/.test(lower) ? "transport"
-      : /hotel|stay|room|airbnb/.test(lower) ? "stay"
-      : /movie|ticket|show|concert/.test(lower) ? "entertainment"
+      : /grocery|vegetable|milk|fruit|market/.test(lower) ? "groceries"
+      : /doctor|hospital|medicine|medical|pharmacy/.test(lower) ? "hospital"
       : /grocery|vegetable|milk|fruit/.test(lower) ? "groceries"
       : null;
     if (cat) setCategory(cat);

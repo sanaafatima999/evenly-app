@@ -1,51 +1,37 @@
 import type { ComponentType } from "react";
 import {
   BillsArt,
-  BungalowMiniArt,
-  BusArt,
   CarArt,
   FoodPlateArt,
-  ForexArt,
   HospitalArt,
-  HotelArt,
-  MovieArt,
-  PlaneArt,
   ShoppingArt,
-  TajMahalArt,
-  TaxiArt,
-  TrainArt,
-  VisaArt,
-} from "./illustrations";
+  SplitMoneyArt,
+} from "~/components/onboarding/illustrations";
 
-export type CardArt = ComponentType<{ className?: string }>;
+type ArtProps = { className?: string };
 
 export type CategoryCard = {
   key: string;
   label: string;
-  Art: CardArt;
+  Art: ComponentType<ArtProps>;
   tint: string;
+  href?: string;
+  size?: "normal" | "tall";
 };
 
-/**
- * Every kind of shared expense — travel, food, bills, nights out —
- * shown in the onboarding showcase and reused on the home screen.
- */
 export const SHOWCASE_CARDS: CategoryCard[] = [
-  { key: "visa", label: "Visa", Art: VisaArt, tint: "#E4F5F7" },
-  { key: "flights", label: "Flights", Art: PlaneArt, tint: "#E1F4FD" },
-  { key: "shopping", label: "Shopping", Art: ShoppingArt, tint: "#FFE8EF" },
-  { key: "bills", label: "Bills", Art: BillsArt, tint: "#EAF7EC" },
-  { key: "buses", label: "Buses", Art: BusArt, tint: "#FFF6D8" },
-  { key: "trains", label: "Trains", Art: TrainArt, tint: "#E6F3FB" },
-  { key: "touristspot", label: "Tourist spot", Art: TajMahalArt, tint: "#FFE9D6" },
-  { key: "food", label: "Food", Art: FoodPlateArt, tint: "#FFF3E0" },
-  { key: "hospital", label: "Hospital", Art: HospitalArt, tint: "#FDEDEC" },
-  { key: "cars", label: "Cars", Art: CarArt, tint: "#FDE9E4" },
-  { key: "movies", label: "Movie Tickets", Art: MovieArt, tint: "#EEE9FF" },
-  { key: "forex", label: "Forex", Art: ForexArt, tint: "#E6F7EC" },
-  { key: "cabs", label: "Cabs", Art: TaxiArt, tint: "#FFF3D6" },
+  { key: "splitmoney", label: "Split Money", Art: SplitMoneyArt, tint: "#FFE7D2" },
+  { key: "food", label: "Food", Art: FoodPlateArt, tint: "#FFEFE3" },
+  { key: "shopping", label: "Shopping", Art: ShoppingArt, tint: "#FBE9E2" },
+  { key: "bills", label: "Bills", Art: BillsArt, tint: "#FFF6D8" },
+  { key: "cabs", label: "Cabs", Art: CarArt, tint: "#FFF3C9" },
+  { key: "hospital", label: "Hospital", Art: HospitalArt, tint: "#FFE6E6" },
 ];
 
 export const CARD_BY_KEY: Record<string, CategoryCard> = Object.fromEntries(
   SHOWCASE_CARDS.map((card) => [card.key, card]),
 );
+
+export function pickShowcaseCards(keys: string[]): CategoryCard[] {
+  return keys.map((key) => CARD_BY_KEY[key]).filter(Boolean) as CategoryCard[];
+}

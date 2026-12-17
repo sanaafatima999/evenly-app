@@ -7,8 +7,8 @@ function localParse(transcript: string): { draft: ExpenseDraft; matches: Record<
   const lower = transcript.toLowerCase();
   const category = (/dinner|lunch|food|breakfast|coffee|pizza|restaurant|biryani|snack/.test(lower) ? "food"
     : /cab|uber|ola|taxi|train|bus|flight|auto|metro|ride/.test(lower) ? "cabs"
-    : /hotel|stay|room|airbnb/.test(lower) ? "hotels"
-    : /movie|ticket|show|concert/.test(lower) ? "movies"
+     : /grocery|vegetable|milk|fruit|market/.test(lower) ? "groceries"
+     : /doctor|hospital|medicine|medical|pharmacy/.test(lower) ? "hospital"
     : /grocery|vegetable|milk|fruit|shopping/.test(lower) ? "shopping"
     : "other") as ExpenseDraft["category"];
   const descMatch = transcript.match(/(?:for|on|at)\s+([a-zA-Z][a-zA-Z ]{1,30})/i);

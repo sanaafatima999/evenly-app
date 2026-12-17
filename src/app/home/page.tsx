@@ -90,7 +90,7 @@ const BILLS_CATEGORIES = {
       "Postpaid mobile",
       "Water",
       "Piped gas",
-      "Gas cylinder booking",
+      "Gas cylinder",
       "Electricity bill",
     ],
   },
@@ -110,9 +110,9 @@ function inr(value: number) {
 
 function HeroSwapIcon() {
   const items = [
-    { key: "hotel", label: "Hotel" },
-    { key: "visa", label: "Visa" },
-    { key: "flight", label: "Flight" },
+
+
+
     { key: "cab", label: "Cab" },
     { key: "food", label: "Food" },
   ] as const;
@@ -126,9 +126,9 @@ function HeroSwapIcon() {
   return (
     <div style={{ width: 44, height: 44, borderRadius: 14, background: "#FFF6F1", border: "1px solid rgba(217,108,74,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 auto", overflow: "hidden", position: "relative" }} aria-hidden="true" title={items[i].label}>
       <motion.div key={k} initial={{ opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-        {k === "hotel" && (<svg {...common}><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01" stroke="#E8A44A"/></svg>)}
-        {k === "visa" && (<svg {...common}><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h4M7 13h2"/><circle cx="16.5" cy="12" r="2" stroke="#E8A44A"/><path d="M3 8h18" stroke="#E8A44A"/></svg>)}
-        {k === "flight" && (<svg {...common}><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z" fill="#FBE9E2"/></svg>)}
+
+
+
         {k === "cab" && (<svg {...common}><path d="M5 17h14v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2Z"/><path d="M6 17l1.5-4.5A2 2 0 0 1 9.4 11h5.2a2 2 0 0 1 1.9 1.5L18 17"/><circle cx="8.5" cy="17" r="1.2" fill="#FBE9E2"/><circle cx="15.5" cy="17" r="1.2" fill="#FBE9E2"/><path d="M10 8h4" stroke="#E8A44A"/></svg>)}
         {k === "food" && (<svg {...common}><path d="M7 3v7M5 3v4a2 2 0 0 0 4 0V3M17 3v8M17 7h2M12 21V3" /><path d="M17 11v10" stroke="#E8A44A"/></svg>)}
       </motion.div>
@@ -295,7 +295,7 @@ export default function HomePage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"home" | "split" | "transaction" | "alert">("home");
+  const [activeTab, setActiveTab] = useState<"home" | "alert">("home");
   const [query, setQuery] = useState("");
   const [sendMoneyOpen, setSendMoneyOpen] = useState(false);
   const [sendMoneyPerson, setSendMoneyPerson] = useState<PayContact | null>(null);
@@ -345,7 +345,7 @@ export default function HomePage() {
     try {
       const url = new URL(window.location.href);
       const join = url.searchParams.get("join");
-      if (join) { setJoinCode(join.toUpperCase()); setGroupModal("join"); setActiveTab("split"); }
+      if (join) { setJoinCode(join.toUpperCase()); setGroupModal("join"); setActiveTab("home"); }
     } catch {}
   }, []);
 
@@ -406,10 +406,12 @@ export default function HomePage() {
   }, [joinCode, groups, saveGroups, showToast, pushNotification]);
 
   const copyGroupLink = useCallback(async (code: string) => {
-    const link = `${window.location.origin}/home?join=${code}`;
+    const g = groups.find((x) => x.code.toUpperCase() === code.toUpperCase());
+    const payload = g ? btoa(unescape(encodeURIComponent(JSON.stringify({ name: g.name, type: g.type, code: g.code, members: g.members })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") : "";
+    const link = `${window.location.origin}/home?join=${encodeURIComponent(code)}${payload ? `&g=${payload}` : ""}`;
     try { await navigator.clipboard.writeText(link); showToast("Group link copied."); }
     catch { window.prompt("Copy this group link:", link); }
-  }, [showToast]);
+  }, [groups, showToast]);
 
 
 
@@ -728,7 +730,7 @@ export default function HomePage() {
   const detectIntent = (q: string) => {
     const t = q.toLowerCase().trim();
     const has = (...words: string[]) => words.some((w) => t.includes(w));
-    if (has("split","spllit","slit","baant","bant","banto","baanto","hisaab","hisab","udhar","udhaar","lend","owe","dost","friend","group","party","trip","bill split","share")) return "split";
+    if (has("split","spllit","slit","baant","bant","banto","baanto","hisaab","hisab","udhar","udhaar","lend","owe","dost","friend","group","party","bill split","share")) return "split";
     if (has("recharge","rechrg","mobile","dth","bijli","bill","paani","pani","water","gas","fastag","emi","loan","insurance","nps","challan","tax","broadband","wifi","rent")) return "bills";
     if (has("profile","account","logout","log out","contact","setting","settings")) return "profile";
     return null;
@@ -843,387 +845,36 @@ export default function HomePage() {
           <header className="home-header">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
               <span className="wordmark" style={{ fontSize: 28, lineHeight: 1 }}>evenly</span>
-              {(activeTab === "home" || activeTab === "split") && <HeroSwapIcon />}
-              {activeTab === "alert" && (
-                <button
-                  type="button"
-                  title="Help & support"
-                  aria-label="Help and support"
-                  onClick={() => { showToast("Help & support: use Profile > Help & support for assistance."); pushNotification("Help & support", "Open Profile > Help & support for assistance."); }}
-                  style={{ width: 28, height: 28, borderRadius: 999, border: "1px solid rgba(26,18,8,0.2)", background: "#fff", color: "#6b5a4a", fontSize: 14, fontWeight: 700, cursor: "pointer", lineHeight: 1, padding: 0, flex: "0 0 auto" }}
-                >?</button>
-              )}
+              <button
+                type="button"
+                aria-label="Alerts"
+                onClick={() => { setActiveTab("alert"); markNotificationsRead(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                style={{ position: "relative", width: 40, height: 40, borderRadius: 999, border: "1px solid rgba(26,18,8,0.12)", background: "#fff", color: "#1a1208", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, flex: "0 0 auto" }}
+              >
+                <Icon>
+                  <path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7" />
+                  <path d="M10 19a2 2 0 0 0 4 0" />
+                </Icon>
+                {notifications.some((n) => !n.read) && <span style={{ position: "absolute", top: 6, right: 7, width: 8, height: 8, borderRadius: 999, background: "#D96C4A" }} />}
+              </button>
             </div>
 
-            <form
-              className="home-search"
-              role="search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const q = query.trim().toLowerCase();
-                if (!q) return;
-                const intent = detectIntent(q);
-                const has = (...words: string[]) => words.some((w) => q.includes(w));
-                if (intent === "split" || has("cab","taxi","food","dinner","restaurant","bill","grocery","shopping")) {
-                  setActiveTab("split");
-                  setSplitSearchOpen(true);
-                  return;
-                }
-                if (has("mobile","recharge","jio","airtel","vi","bsnl")) { router.push("/utility/recharge"); return; }
-                if (has("dth","tataplay","dish","sun direct")) { router.push("/utility/dth"); return; }
-                if (has("bijli","electric","light bill","current bill")) { router.push("/utility/electricity"); return; }
-                if (has("paani","pani","water","jal")) { router.push("/utility/water"); return; }
-                if (has("gas","cylinder","lpg")) { router.push("/utility/gas-cylinder"); return; }
-                if (has("fastag","toll")) { router.push("/utility/fastag"); return; }
-                if (has("broadband","wifi","landline","internet")) { router.push("/utility/broadband"); return; }
-                if (has("credit card","cc bill")) { router.push("/utility/credit-card"); return; }
-                if (has("loan","emi")) { router.push("/utility/loan-emi"); return; }
-                if (has("insurance","lic","policy")) { router.push("/utility/insurance"); return; }
-                if (has("challan","traffic")) { router.push("/utility/challan"); return; }
-                if (has("rent","kiraya")) { router.push("/utility/rental"); return; }
-                if (has("nps","pension")) { router.push("/utility/nps"); return; }
-                if (has("municipal","property tax","house tax")) { router.push("/utility/municipal-tax"); return; }
-                if (has("gift")) { router.push("/utility/gift-cards"); return; }
-                if (has("subscription","ott","netflix","hotstar")) { router.push("/utility/subscription"); return; }
-                if (has("donation","donate")) { router.push("/utility/donation"); return; }
-                if (intent === "profile") { router.push("/profile"); return; }
-                // fallback: show normal search results on home
-                setActiveTab("home");
-              }}
-            >
-              <span className="home-search-icon" aria-hidden="true">
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.2-3.2" />
-                </svg>
-              </span>
-              <input
-                type="search"
-                className="home-search-input"
-                placeholder="Search people, groups, splits..."
-                aria-label="Search categories and splits"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setActiveTab("home");
-                }}
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="home-search-clear"
-                  aria-label="Clear search"
-                  onClick={() => setQuery("")}
-                >
-                  <CloseIcon />
-                </button>
-              )}
-              <SearchMicButton
-                onTranscript={(text) => {
-                  setQuery(text);
-                  setActiveTab("home");
-                }}
-                onError={showToast}
-              />
-            </form>
-
-            {activeTab === "home" && (
-              <div className="home-hero" style={{ marginTop: 14 }}>
-                <h1 className="home-greeting" style={{ margin: 0 }}>
-                  {greeting}
-                  {greetingName ? (
-                    <>
-                      , <span>{greetingName}.</span>
-                    </>
-                  ) : (
-                    "."
-                  )}
-                </h1>
-              </div>
-            )}
+            <div className="home-hero">
+              <h1 className="home-greeting" style={{ margin: 0 }}>
+                {greeting}
+                {greetingName ? (
+                  <>
+                    , <span>{greetingName}.</span>
+                  </>
+                ) : (
+                  "."
+                )}
+              </h1>
+            </div>
           </header>
 
           <main className="home-main">
-            {splitSearchOpen && activeTab === "split" && !normalizedQuery ? (
-              <motion.div key="split-search" className="home-tab" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
-                  <button type="button" className="home-filter-clear" onClick={() => { setSplitSearchOpen(false); setQuery(""); }} style={{ padding: "8px 12px" }}>← Back</button>
-                  <span style={{ fontSize: 13, color: "#6b5a4a", fontWeight: 600 }}>Split money search</span>
-                </div>
-</motion.div>
-            ) : normalizedQuery ? (
-              <section
-                key="search-results"
-                className="home-section home-section--search"
-                aria-labelledby="home-search-title"
-              >
-                <div className="home-section-head">
-                  <h2 id="home-search-title" className="home-section-title">
-                    Search results
-                  </h2>
-                  <span className="home-section-hint">
-                    {searchCards.length + searchSplits.length} found
-                  </span>
-                </div>
-
-                {searchCards.length > 0 && (
-                  <div className="home-cards home-cards--wrap">
-                    {searchCards.map(({ key, label, Art, tint }, index) => (
-                      <motion.button
-                        key={key}
-                        type="button"
-                        className="home-card"
-                        onClick={() => openSheet(CARD_BY_KEY[key])}
-                        initial={{ opacity: 0, y: 24, rotate: -2.5 }}
-                        animate={{ opacity: 1, y: 0, rotate: 0 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 190,
-                          damping: 22,
-                          delay: 0 + index * 0.03,
-                        }}
-                        whileTap={{ scale: 0.94 }}
-                        style={{ "--tint": tint } as React.CSSProperties}
-                      >
-                        <span className="home-card-art" style={{ background: tint }}>
-                          <Art />
-                        </span>
-                        <span className="home-card-label">{label}</span>
-                        <span className="home-card-plus" aria-hidden="true">
-                          +
-                        </span>
-                      </motion.button>
-                    ))}
-                  </div>
-                )}
-
-                {searchSplits.length > 0 && (
-                  <div className="home-list">
-                    <AnimatePresence initial={false}>
-                      {searchSplits.map(renderSplitRow)}
-                    </AnimatePresence>
-                  </div>
-                )}
-
-                {searchCards.length === 0 && searchSplits.length === 0 && (
-                  <p className="home-search-empty">
-                    No matches for “{query.trim()}”. Try a category like food or
-                    hotels.
-                  </p>
-                )}
-              </section>
-            ) : activeTab === "home" ? (
-              <motion.div
-                key="home-tab"
-                className="home-tab"
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: EASE_OUT }}
-              >
-                {/* Pay via UPI */}
-                <section className="home-section">
-                  <button
-                    type="button"
-                    className="home-send-money-cta"
-                    onClick={() => setSendMoneyOpen(true)}
-                  >
-                    <span className="home-send-money-cta-icon" aria-hidden="true">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M22 2 11 13" />
-                        <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
-                      </svg>
-                    </span>
-                    <span className="home-send-money-cta-text">
-                      <strong>Pay via UPI</strong>
-                      <small>Pay a friend or contact</small>
-                    </span>
-                  </button>
-                </section>
-
-                <section
-                  className="home-section home-section--cards"
-                  aria-labelledby="home-cards-title"
-                >
-                  <div className="home-section-head">
-                    <h2 id="home-cards-title" className="home-section-title">
-                      Split anything
-                    </h2>
-                    <span className="home-section-hint">
-                      Tap a card to split it
-                    </span>
-                  </div>
-
-                  <div className="home-cards" style={{ overflow: "hidden" }}>
-                    <div
-                      style={{ display: "flex", gap: 10, width: "max-content" }}
-                    >
-                      {SHOWCASE_CARDS.map(({ key, label, Art, tint }, index) => (
-                        <motion.button
-                          key={key}
-                          type="button"
-                          className="home-card"
-                          onClick={() => openSheet(CARD_BY_KEY[key])}
-                          initial={{ opacity: 0, y: 24, rotate: -2.5 }}
-                          animate={{ opacity: 1, y: 0, rotate: 0 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 190,
-                            damping: 22,
-                            delay: 0.08 + index * 0.03,
-                          }}
-                          whileTap={{ scale: 0.94 }}
-                          style={{ "--tint": tint } as React.CSSProperties}
-                        >
-                          <span className="home-card-art" style={{ background: tint }}>
-                            <Art />
-                          </span>
-                          <span className="home-card-label">{label}</span>
-                          <span className="home-card-plus" aria-hidden="true">
-                            +
-                          </span>
-                        </motion.button>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-
-                {/* Contacts */}
-                <section className="home-section" aria-labelledby="home-people-title">
-                  <div className="home-section-head">
-                    <h2 id="home-people-title" className="home-section-title">
-                      People you can pay
-                    </h2>
-                    {contacts.length > 0 && (
-                      <span className="home-section-hint">
-                        {contacts.length} contact{contacts.length === 1 ? "" : "s"}
-                      </span>
-                    )}
-                  </div>
-
-                  {contacts.length > 0 ? (
-                    <div className="home-people">
-                      {contacts.map((person) => (
-                        <button
-                          key={person.key}
-                          type="button"
-                          className="home-person"
-                          onClick={() => {
-                            setSendMoneyPerson(person);
-                            setSendMoneyOpen(true);
-                          }}
-                        >
-                          <span className="home-person-avatar" aria-hidden="true">
-                            {person.initials}
-                          </span>
-                          <span className="home-person-name">{person.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="home-people-empty">
-                      {contactsStatus === "loading"
-                        ? "Loading your contacts…"
-                        : "No one here yet. Import your phone contacts and the people already on Evenly will appear here."}
-                    </p>
-                  )}
-<input
-                    ref={contactFileRef}
-                    type="file"
-                    accept=".vcf,text/vcard,text/x-vcard"
-                    className="home-people-file"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null;
-                      event.target.value = "";
-                      void handleContactFile(file);
-                    }}
-                  />
-
-                  {contactsMessage && (
-                    <p className="home-people-feedback" role="status">
-                      {contactsMessage}
-                    </p>
-                  )}
-                  {contactsError && (
-                    <p className="home-people-feedback is-error" role="alert">
-                      {contactsError}
-                    </p>
-                  )}
-                </section>
-
-                <section className="home-section" aria-label="Check balance">
-                  <button
-                    type="button"
-                    onClick={() => setShowBalance((v) => !v)}
-                    style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderRadius: 16, border: "1px solid rgba(26,18,8,0.08)", background: "#fff", cursor: "pointer", color: "#1a1208" }}
-                  >
-                    <span style={{ fontSize: 15, fontWeight: 700 }}>Check balance</span>
-                    <span style={{ fontSize: 12, color: "#9a6a52", fontWeight: 600 }}>{showBalance ? "Hide" : "View"}</span>
-                  </button>
-                  {showBalance && (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
-                      <div style={{ padding: "14px 14px", borderRadius: 16, background: "#fff", border: "1px solid rgba(26,18,8,0.06)" }}>
-                        <p style={{ margin: 0, fontSize: 12, color: "#7a6a5a", fontWeight: 600 }}>You're owed</p>
-                        <p style={{ margin: "6px 0 0", fontSize: 22, color: "#1a1208", fontWeight: 800 }}>{inr(totalOwed)}</p>
-                      </div>
-                      <div style={{ padding: "14px 14px", borderRadius: 16, background: "#fff", border: "1px solid rgba(26,18,8,0.06)" }}>
-                        <p style={{ margin: 0, fontSize: 12, color: "#7a6a5a", fontWeight: 600 }}>You owe</p>
-                        <p style={{ margin: "6px 0 0", fontSize: 22, color: "#1a1208", fontWeight: 800 }}>{inr(totalIOwe)}</p>
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-                {/* Bills & recharge categories */}
-                {Object.entries(BILLS_CATEGORIES).map(([key, category]) => (
-                  <section
-                    key={key}
-                    className="home-section"
-                    aria-labelledby={`home-${key}-title`}
-                  >
-                    <div className="home-section-head">
-                      <h2 id={`home-${key}-title`} className="home-section-title">
-                        {category.title}
-                      </h2>
-                    </div>
-                    <div className="home-bills">
-                      {category.items.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          className="home-bill home-bill--with-icon"
-                          onClick={() => openPayeePicker(item)}
-                        >
-                          <span className="home-bill-left">
-                            <span className="home-bill-icon-wrap"><AnimatedUtilityIcon name={item} /></span>
-                            <span className="home-bill-label">{item}</span>
-                          </span>
-                          <span className="home-bill-arrow" aria-hidden="true">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                          </span>
-                        </button>
-                                            ))}
-                    </div>
-                  </section>
-                ))}
-              </motion.div>
-            ) : activeTab === "split" ? (
+            {activeTab !== "alert" ? (
               <motion.div
                 key="split-tab"
                 className="home-tab"
@@ -1231,16 +882,6 @@ export default function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_OUT }}
               >
-                                <button
-                  type="button"
-                  className="home-eyebrow home-eyebrow--group"
-                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                  aria-label="Goa long weekend, 12 to 15 December"
-                  style={{ marginBottom: 12 }}
-                >
-                  <span className="home-eyebrow-dot" aria-hidden="true" />
-                  Goa long weekend · 12–15 Dec
-                </button>
 <section className="home-balance-card" aria-label="Balance summary" style={{ cursor: "pointer" }} onClick={() => setShowOwedDetails((v) => !v)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowOwedDetails((v) => !v); } }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <div>
@@ -1405,7 +1046,7 @@ export default function HomePage() {
 
 
               </motion.div>
-            ) : activeTab === "alert" ? (
+            ) : (
               <motion.div key="alert-tab" className="home-tab" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
                 <section className="home-section">
                   <div className="home-section-head" style={{ marginBottom: 14 }}>
@@ -1489,124 +1130,6 @@ export default function HomePage() {
                   </div>
                 </section>
               </motion.div>
-            ) : (
-              <motion.div
-                key="transaction-tab"
-                className="home-tab"
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: EASE_OUT }}
-              >
-                <section className="home-section home-section--tx-history">
-                  <div className="home-section-head">
-                    <h2 id="home-tx-title" className="home-section-title">
-                      Transaction history
-                    </h2>
-                  </div>
-
-                  {/* Month summary: left = month/year, right = total spent */}
-                  <div className="home-tx-summary">
-                    <span className="home-tx-group-month">
-                      {txMonth ?? "All time"}
-                    </span>
-                        <span className="home-tx-group-total">
-                          Total spent: {inr(
-                            txData.reduce(
-                              (sum, tx) => sum + ((tx.amount_minor ?? 0) as number),
-                              0,
-                            )
-                          )}
-                        </span>
-                    <p className="home-tx-group-note">
-                      {txData.length} transactions
-                    </p>
-                  </div>
-
-                  {/* Transaction list or empty state */}
-                  {txLoading ? (
-                    <p className="home-tx-empty">Loading transactions…</p>
-                  ) : txError ? (
-                    <p className="home-tx-empty">
-                      {txError}. Try adjusting filters.
-                    </p>
-                  ) : txData.length === 0 ? (
-                    <p className="home-tx-empty">
-                      No transactions match your filters. Clear all to see all.
-                    </p>
-                  ) : (
-                    <div className="home-tx-list">
-                      {txData.map((tx, idx) => {
-                        const isDebit = tx.payer_id === "current-user";
-                        const direction = isDebit ? "sent" : "received";
-                        const amount = (tx.amount_minor ?? 0) as number;
-                        const method = tx.method || "ledger";
-                        const status = tx.status || "recorded";
-                        const created = tx.created_at ? new Date(String(tx.created_at)) : null;
-                        const monthKey = created
-                          ? `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`
-                          : null;
-
-                        // Determine category label
-                        let catLabel = "Transaction";
-                        if (txCategory === "sent") catLabel = direction === "sent" ? "Money sent" : "Money received";
-                        if (txCategory === "recharge") catLabel = "Recharge & bill";
-                        if (txCategory === "merchant") catLabel = "Merchant payment";
-
-                        // Determine instrument label
-                        let instLabel = "UPI";
-                        if (method === "bank") instLabel = "Bank account";
-                        if (method === "externalupi") instLabel = "External UPI";
-
-                        // Determine status label
-                        let statusLabel = "Recorded";
-                        if (status === "authorized") statusLabel = "Authorized";
-                        if (status === "captured") statusLabel = "Captured";
-                        if (status === "failed") statusLabel = "Failed";
-                        if (status === "refunded") statusLabel = "Refunded";
-
-                        // Determine payment type label
-                        let payLabel = "Ledger";
-                        if (txPaymentType === "ipo") payLabel = "IPO";
-                        if (txPaymentType === "externalautopay") payLabel = "External autopay";
-
-                        return (
-                          <div
-                            key={idx}
-                            className="home-tx-row"
-                            onClick={() => void showToast(`View: ${tx.reference || idx}`)}
-                            role="button"
-                            tabIndex={0}
-                          >
-                            <span className="home-tx-info">
-                              <div className="home-tx-title">
-                                {(tx.description ?? "Transaction") as string}
-                              </div>
-                              <div className="home-tx-meta">
-                                {catLabel} • {instLabel} • {statusLabel} • {payLabel}
-                              </div>
-                            </span>
-                            <span className="home-tx-amount">
-                              {inr(Math.abs(amount))}
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {txData.length === 0 && (
-                        <p className="home-tx-empty">
-                          No transactions match your filters. Clear all to see all.
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* "All transactions" callout */}
-                  {txData.length > 0 && (
-                    <p className="home-tx-empty" style={{ marginTop: "12px", textAlign: "center" }}>
-                      <strong>All transactions</strong>{" "}({txData.length} showing {txMonth ? `in ${txMonth}` : "all time"})
-                    </p>
-                  )}
-                </section>
-              </motion.div>
             )}
           </main>
         </div>
@@ -1629,21 +1152,6 @@ export default function HomePage() {
             <span>Home</span>
           </button>
 
-          <button
-            type="button"
-            className={`home-nav-item${activeTab === "split" ? " is-active" : ""}`}
-            aria-current={activeTab === "split" ? "page" : undefined}
-            onClick={() => {
-              setActiveTab("split");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <Icon>
-              <path d="M12 2v20" />
-              <path d="M16 6c0-1.7-1.8-3-4-3S8 4.3 8 6s1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" />
-            </Icon>
-            <span>Split money</span>
-          </button>
 
           <div className="home-nav-fab-wrap">
             <AnimatePresence>
@@ -1766,22 +1274,6 @@ export default function HomePage() {
             </button>
           </div>
 
-          <button
-            type="button"
-            className={`home-nav-item${activeTab === "alert" ? " is-active" : ""}`}
-            aria-current={activeTab === "alert" ? "page" : undefined}
-            onClick={() => { setActiveTab("alert"); markNotificationsRead(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-            aria-label="Notifications"
-          >
-            <span style={{ position: "relative", display: "inline-flex" }}>
-              <Icon>
-                <path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7" />
-                <path d="M10 19a2 2 0 0 0 4 0" />
-              </Icon>
-              {notifications.some((n) => !n.read) && <span style={{ position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: 999, background: "#D96C4A" }} />}
-            </span>
-            <span>Alerts</span>
-          </button>
 
           <button
             type="button"

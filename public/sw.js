@@ -1,4 +1,4 @@
-const CACHE_NAME = "evenly-static-v5";
+const CACHE_NAME = "evenly-static-v7";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -70,4 +70,5 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
 
