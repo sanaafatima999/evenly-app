@@ -140,7 +140,7 @@ const BILLS_CATEGORIES = {
 };
 
 function inr(value: number) {
-  return "â‚¹" + Math.round(value).toLocaleString("en-IN");
+  return "\u20B9" + Math.round(value).toLocaleString("en-IN");
 }
 
 function HeroSwapIcon() {
@@ -1764,7 +1764,7 @@ export default function HomePage() {
                                 <p style={{ margin: 0, fontSize: 13, color: "#1a1208", fontWeight: 600 }}>{t.title}</p>
                                 <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6b5a4a", lineHeight: 1.45 }}>{t.meta}</p>
                               </div>
-                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>â‚¹{t.amount.toLocaleString("en-IN")}</strong>
+                              <strong style={{ fontSize: 13, color: "#1a1208", whiteSpace: "nowrap" }}>₹{t.amount.toLocaleString("en-IN")}</strong>
                             </div>
                           ))}
                         </div>
@@ -2377,7 +2377,7 @@ export default function HomePage() {
                       <label className="home-field">
                         <span>Total amount</span>
                         <div className="home-amount-wrap">
-                          <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
+                          <span className="home-amount-prefix" aria-hidden="true">₹</span>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -2481,7 +2481,7 @@ export default function HomePage() {
                             <div key={`${name}-${index}`} className="home-share-row">
                               <span>{name}</span>
                               <div className="home-amount-wrap">
-                                <span className="home-amount-prefix" aria-hidden="true">â‚¹</span>
+                                <span className="home-amount-prefix" aria-hidden="true">₹</span>
                                 <input
                                   type="number"
                                   inputMode="decimal"
@@ -2808,7 +2808,7 @@ export default function HomePage() {
                   <input type="text" value={payPhone} onChange={(e) => setPayPhone(e.target.value)} placeholder="e.g. 9876543210 or name@upi" />
                 </label>
                 <label className="home-field">
-                  <span>Amount (â‚¹)</span>
+                  <span>Amount (₹)</span>
                   <input type="number" min="1" value={payPhoneAmount} onChange={(e) => setPayPhoneAmount(e.target.value)} placeholder="Enter amount" />
                 </label>
                 <label className="home-field">

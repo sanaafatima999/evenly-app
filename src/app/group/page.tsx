@@ -36,7 +36,7 @@ const GROUPS_KEY = "evenly-groups";
 const SPLITS_KEY = "evenly-splits";
 
 function inr(value: number) {
-  return "₹" + Math.round(value).toLocaleString("en-IN");
+  return "\u20B9" + Math.round(value).toLocaleString("en-IN");
 }
 
 function GroupPageInner() {
