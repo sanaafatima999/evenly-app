@@ -752,15 +752,19 @@ export default function VoiceExpenseFlow({
       setError(null);
       correctionRef.current = correcting;
 
-      // Explicitly request microphone permission first for a clear error.
+      // Request microphone permission first so Android shows a clear prompt.
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((track) => track.stop());
-      } catch {
-        setError(
-          "Microphone permission was denied. You can still enter the expense manually.",
-        );
-        return;
+        if (navigator.mediaDevices?.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach((track) => track.stop());
+        }
+      } catch (err) {
+        const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "";
+        if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+          setError("Microphone permission was blocked. Allow microphone access in your browser settings, or enter the expense manually.");
+          return;
+        }
+        // For other errors (no device, etc.) keep going and let SpeechRecognition report the real issue.
       }
 
       if (!openRef.current) return;
@@ -839,14 +843,35 @@ export default function VoiceExpenseFlow({
         recognition.onerror = (event) => {
           if (recognitionRef.current !== recognition) return;
           if (restartingRef.current) return;
+          // If the selected speech language isn't supported on this device,
+          // fall back to English once so voice still works on Android.
+          if (
+            (event.error === "language-not-supported" || event.error === "service-not-allowed") &&
+            langRef.current !== "en-IN" &&
+            restartCountRef.current < MAX_LANG_RESTARTS
+          ) {
+            restartCountRef.current += 1;
+            langRef.current = "en-IN";
+            setLang("en-IN");
+            restartingRef.current = true;
+            recognition.onresult = null;
+            recognition.onerror = null;
+            try { recognition.stop(); } catch {
+              restartingRef.current = false;
+              startInstance("en-IN");
+            }
+            return;
+          }
           const messages: Record<string, string> = {
             "not-allowed": "Microphone permission was blocked in this browser.",
+            "service-not-allowed": "Microphone permission was blocked in this browser.",
             "no-speech": "We didn't hear anything. Try again a little closer.",
             "audio-capture": "No microphone was found on this device.",
             network: "Speech recognition needs a network connection.",
+            "language-not-supported": "This speech language isn't supported on this device. Try English or type the expense instead.",
             aborted: "",
           };
-          const message = messages[event.error] ?? `Speech error: ${event.error}`;
+          const message = messages[event.error] ?? "Couldn't hear that clearly. You can try again or type the expense instead.";
           errorRef.current = message || null;
           if (message) setError(message);
           setListening(false);
