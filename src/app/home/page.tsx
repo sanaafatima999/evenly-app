@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import SearchMicButton from "~/components/home/SearchMicButton";
+import UpiAppPicker, { type UpiTarget } from "~/components/payments/UpiAppPicker";
 import ScanSplitFlow from "~/components/split/ScanSplitFlow";
 import VoiceExpenseFlow from "~/components/split/VoiceExpenseFlow";
 import AnimatedUtilityIcon from "~/components/AnimatedUtilityIcon";
@@ -318,8 +319,7 @@ export default function HomePage() {
   const [greeting, setGreeting] = useState("Good evening");
   const [selectedGroup, setSelectedGroup] = useState<SplitGroup | null>(null);
   const [groupAmount, setGroupAmount] = useState("");
-  const [payNowSplit, setPayNowSplit] = useState<Split | null>(null);
-  const [payNowAmount, setPayNowAmount] = useState("");
+  const [upiTarget, setUpiTarget] = useState<UpiTarget | null>(null);
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [payPhoneOpen, setPayPhoneOpen] = useState(false);
   const [payPhone, setPayPhone] = useState("");
@@ -666,9 +666,10 @@ export default function HomePage() {
       const title =
         splitTitle.trim() || DEFAULT_TITLES[sheetCard.key] || sheetCard.label;
 
+      const newId = Date.now();
       setSplits((previous) => [
         {
-          id: Date.now(),
+          id: newId,
           title,
           categoryKey: sheetCard.key,
           amount: value,
@@ -684,6 +685,7 @@ export default function HomePage() {
       setSelectedOption(null);
       showToast(`Split added — ${inr(perPerson)} per person`);
       pushNotification("Split added", `${title} · ${inr(value)} total · ${inr(perPerson)}/person`);
+      setUpiTarget({ title, amount: perPerson, note: `Evenly: ${title}`, splitId: newId });
     },
     [sheetCard, splitAmount, splitTitle, splitPeople, showToast, pushNotification],
   );
@@ -697,9 +699,14 @@ export default function HomePage() {
       yourShareMinor: number;
     }) => {
       const friends = Math.max(0, summary.participantCount - 1);
+      const newId = Date.now();
+      const yourShare = Math.max(
+        1,
+        Math.round(summary.yourShareMinor > 0 ? summary.yourShareMinor / 100 : summary.amount / Math.max(1, summary.participantCount)),
+      );
       setSplits((previous) => [
         {
-          id: Date.now(),
+          id: newId,
           title: summary.title,
           categoryKey: "bills",
           amount: summary.amount,
@@ -713,6 +720,7 @@ export default function HomePage() {
         },
         ...previous,
       ]);
+      setUpiTarget({ title: summary.title, amount: yourShare, note: `Evenly: ${summary.title}`, splitId: newId });
     },
     [],
   );
@@ -747,12 +755,17 @@ export default function HomePage() {
   const searchSplits = normalizedQuery
     ? splits.filter((item) => {
         const label = CARD_BY_KEY[item.categoryKey]?.label ?? "";
-        return (
-          item.title.toLowerCase().includes(normalizedQuery) ||
-          label.toLowerCase().includes(normalizedQuery)
-        );
+        const haystack = `${item.title} ${item.meta} ${(item.participants || []).join(" ")} ${label}`.toLowerCase();
+        return haystack.includes(normalizedQuery);
       })
     : [];
+  const searchGroups = normalizedQuery
+    ? groups.filter((g) =>
+        `${g.name} ${g.type} ${g.code} ${g.members.join(" ")}`.toLowerCase().includes(normalizedQuery),
+      )
+    : [];
+  const visibleGroups = normalizedQuery ? searchGroups : groups;
+  const visibleSplits = normalizedQuery ? searchSplits : splits;
   function SwipeableSplitRow({ item, onDelete, onOpen }: { item: Split; onDelete: (id: number) => void; onOpen: (item: Split) => void }) {
     const card = CARD_BY_KEY[item.categoryKey] ?? CARD_BY_KEY.bills;
     const Art = card.Art;
@@ -859,6 +872,59 @@ export default function HomePage() {
               </button>
             </div>
 
+            <form
+              className="home-search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (query.trim()) setActiveTab("home");
+              }}
+              style={{ marginBottom: 14 }}
+            >
+              <span className="home-search-icon" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.2-3.2" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                className="home-search-input"
+                placeholder="Search people, groups, splits..."
+                aria-label="Search groups and splits"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveTab("home");
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="home-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <CloseIcon />
+                </button>
+              )}
+              <SearchMicButton
+                onTranscript={(text) => {
+                  setQuery(text);
+                  setActiveTab("home");
+                }}
+                onError={showToast}
+              />
+            </form>
+
             <div className="home-hero">
               <h1 className="home-greeting" style={{ margin: 0 }}>
                 {greeting}
@@ -882,6 +948,44 @@ export default function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_OUT }}
               >
+                {normalizedQuery && (
+                  <section className="home-section" aria-label="Search results" style={{ marginBottom: 14 }}>
+                    <div className="home-section-head">
+                      <h2 className="home-section-title" style={{ margin: 0 }}>Search results</h2>
+                      <span className="home-section-hint">
+                        {searchCards.length + visibleGroups.length + visibleSplits.length} found
+                      </span>
+                    </div>
+                    {searchCards.length > 0 && (
+                      <div className="home-cards home-cards--wrap" style={{ marginTop: 10 }}>
+                        {searchCards.map(({ key, label, Art, tint }, index) => (
+                          <motion.button
+                            key={key}
+                            type="button"
+                            className="home-card"
+                            onClick={() => openSheet(CARD_BY_KEY[key])}
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.03 }}
+                            whileTap={{ scale: 0.94 }}
+                            style={{ "--tint": tint } as React.CSSProperties}
+                          >
+                            <span className="home-card-art" style={{ background: tint }}>
+                              <Art />
+                            </span>
+                            <span className="home-card-label">{label}</span>
+                            <span className="home-card-plus" aria-hidden="true">+</span>
+                          </motion.button>
+                        ))}
+                      </div>
+                    )}
+                    {searchCards.length + visibleGroups.length + visibleSplits.length === 0 && (
+                      <p className="home-people-empty" style={{ marginTop: 10 }}>
+                        No matches for “{query.trim()}”. Try a group name, person, or split like food or cab.
+                      </p>
+                    )}
+                  </section>
+                )}
 <section className="home-balance-card" aria-label="Balance summary" style={{ cursor: "pointer" }} onClick={() => setShowOwedDetails((v) => !v)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowOwedDetails((v) => !v); } }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <div>
@@ -938,7 +1042,7 @@ export default function HomePage() {
                                   </span>
                                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
                                     <strong style={{ whiteSpace: "nowrap" }}>{inr(amt)}</strong>
-                                    <button type="button" onClick={() => { setPayNowSplit(s); setPayNowAmount(String(Math.abs(s.delta))); }} style={{ fontSize: 11, fontWeight: 700, color: "#0b1444", background: "#F6E7D8", padding: "6px 10px", borderRadius: 999, border: "none", cursor: "pointer" }}>Pay now</button>
+                                    <button type="button" onClick={() => setUpiTarget({ title: s.title, amount: Math.abs(s.delta), note: `Evenly: ${s.title}`, splitId: s.id })} style={{ fontSize: 11, fontWeight: 700, color: "#0b1444", background: "#F6E7D8", padding: "6px 10px", borderRadius: 999, border: "none", cursor: "pointer" }}>Pay now</button>
                                   </div>
                                 </div>
                               );
@@ -1006,11 +1110,15 @@ export default function HomePage() {
                     <h2 id="home-groups-title" className="home-section-title">Groups</h2>
                     <button type="button" className="home-filter-clear" onClick={() => setGroupModal("create")} style={{ padding: "8px 12px" }}>+ Create group</button>
                   </div>
-                  {groups.length === 0 ? (
-                    <p className="home-people-empty">Create a group for flatmates or shared expenses and share the link.</p>
+                  {visibleGroups.length === 0 ? (
+                    <p className="home-people-empty">
+                      {normalizedQuery
+                        ? `No groups match “${query.trim()}”.`
+                        : "Create a group for flatmates or shared expenses and share the link."}
+                    </p>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      {groups.map((g) => (
+                      {visibleGroups.map((g) => (
                         <div key={g.id} className="home-bill" style={{ alignItems: "center", cursor: "pointer" }} onClick={() => { window.location.href = `/group?id=${encodeURIComponent(g.id)}`; }}>
                           <div style={{ minWidth: 0 }}>
                             <div className="home-bill-label" style={{ fontWeight: 700 }}>{g.name}</div>
@@ -1032,14 +1140,19 @@ export default function HomePage() {
                       Recent splits
                     </h2>
                     <span className="home-section-hint">
-                      {splits.length} this group
+                      {visibleSplits.length} {normalizedQuery ? "matching" : "this group"}
                     </span>
                   </div>
 
                   <div className="home-list">
                     <AnimatePresence initial={false}>
-                      {splits.map(renderSplitRow)}
+                      {visibleSplits.map(renderSplitRow)}
                     </AnimatePresence>
+                    {visibleSplits.length === 0 && (
+                      <p className="home-people-empty">
+                        {normalizedQuery ? `No splits match “${query.trim()}”.` : "No splits yet."}
+                      </p>
+                    )}
                   </div>
                 </section>
 
@@ -1266,12 +1379,18 @@ export default function HomePage() {
               type="button"
               className={`home-nav-fab${fabOpen ? " is-open" : ""}`}
               onClick={() => setFabOpen((v) => !v)}
-              aria-label="Add a split"
+              aria-label="Split money"
               aria-expanded={fabOpen}
               aria-haspopup="menu"
             >
-              <PlusIcon />
+              <span aria-hidden="true" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontFamily: "inherit" }}>$</span>
             </button>
+            <span
+              onClick={() => setFabOpen((v) => !v)}
+              style={{ position: "absolute", top: "calc(50% + 16px)", left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: 10, fontWeight: 600, lineHeight: 1, color: fabOpen ? "#0b1444" : "#97877b", cursor: "pointer" }}
+            >
+              Split money
+            </span>
           </div>
 
 
@@ -1881,58 +2000,34 @@ export default function HomePage() {
         </AnimatePresence>
       </div>
 
-      <AnimatePresence>
-        {payNowSplit && (() => {
-          const amt = Number(payNowAmount);
-          const valid = Number.isFinite(amt) && amt > 0;
-          const amount = (valid ? amt : Math.abs(payNowSplit.delta)).toFixed(2);
-          const tn = encodeURIComponent("Evenly: " + payNowSplit.title);
-          const base = `am=${amount}&cu=INR&tn=${tn}`;
-          const options = [
-            { name: "Google Pay", href: `tez://upi/pay?${base}`, color: "#fff", bg: "#1a73e8" },
-            { name: "PhonePe", href: `phonepe://pay?${base}`, color: "#fff", bg: "#5f259f" },
-            { name: "BHIM", href: `bhim://pay?${base}`, color: "#fff", bg: "#0b6b4f" },
-            { name: "Other UPI app", href: `upi://pay?${base}`, color: "#1a1208", bg: "#F6E7D8" },
-          ];
-          return (
-            <motion.div className="home-sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => { if (e.target === e.currentTarget) setPayNowSplit(null); }}>
-              <motion.div className="home-sheet" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 32 }} role="dialog" aria-modal="true">
-                <span className="home-sheet-grip" aria-hidden="true" />
-                <div className="home-sheet-head">
-                  <div className="home-sheet-heading">
-                    <span className="home-sheet-eyebrow">Pay now</span>
-                    <h2 className="home-sheet-title">{payNowSplit.title}</h2>
-                  </div>
-                  <button type="button" className="home-sheet-close" onClick={() => setPayNowSplit(null)} aria-label="Close"><CloseIcon /></button>
-                </div>
-                <div className="home-sheet-form">
-                  <p style={{ margin: 0, fontSize: 13, color: "#6b5a4a" }}>Evenly won’t move money. Choose a UPI app to pay outside Evenly.</p>
-                  <label className="home-field">
-                    <span>Amount</span>
-                    <input type="number" min="1" value={payNowAmount} onChange={(e) => setPayNowAmount(e.target.value)} placeholder="Enter amount" />
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    {options.map((opt) => (
-                      <a key={opt.name} href={valid ? opt.href : undefined} onClick={(e) => { if (!valid) { e.preventDefault(); showToast("Enter amount first."); } }} style={{ display: "block", textAlign: "center", padding: "13px 10px", borderRadius: 12, background: valid ? opt.bg : "#d8d2cb", color: valid ? opt.color : "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
-                        {opt.name}
-                      </a>
-                    ))}
-                  </div>
-                  <p style={{ margin: 0, fontSize: 11, color: "#8b7d72", lineHeight: 1.4 }}>If an app doesn’t open, use “Other UPI app” or open your UPI app manually.</p>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid via UPI app" } : x)); pushNotification("Recorded as paid", `${payNowSplit.title} recorded as paid via UPI.`); showToast("Recorded as paid."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
-                      I paid via UPI (record)
-                    </button>
-                    <button type="button" className="home-filter-clear" onClick={() => { setSplits((prev) => prev.map((x) => x.id === payNowSplit.id ? { ...x, delta: 0, meta: x.meta + " · paid cash" } : x)); pushNotification("Recorded as paid", `${payNowSplit.title} recorded as paid in cash.`); showToast("Recorded as paid in cash."); setPayNowSplit(null); }} style={{ padding: "10px 12px" }}>
-                      I paid cash (record)
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
+      <UpiAppPicker
+        open={!!upiTarget}
+        target={upiTarget}
+        onClose={() => setUpiTarget(null)}
+        notify={pushNotification}
+        showToast={showToast}
+        onRecordPaid={(via, appName) => {
+          const target = upiTarget;
+          if (!target?.splitId) {
+            showToast(via === "cash" ? "Recorded as paid in cash." : "Recorded as paid.");
+            return;
+          }
+          const id = target.splitId;
+          const label = via === "cash" ? "paid cash" : appName ? `paid via ${appName}` : "paid via UPI app";
+          setSplits((prev) =>
+            prev.map((x) =>
+              x.id === id
+                ? { ...x, delta: 0, meta: x.meta.includes(label) ? x.meta : `${x.meta} · ${label}` }
+                : x,
+            ),
           );
-        })()}
-      </AnimatePresence>
+          pushNotification(
+            "Recorded as paid",
+            `${target.title} recorded as ${via === "cash" ? "paid in cash" : "paid via UPI"}.`,
+          );
+          showToast(via === "cash" ? "Recorded as paid in cash." : "Recorded as paid.");
+        }}
+      />
 
       <AnimatePresence>
         {selectedGroup && (() => {
@@ -1984,8 +2079,9 @@ export default function HomePage() {
                         const amt = Math.round(Number(groupAmount));
                         const count = Math.max(1, selectedGroup.members.length);
                         const each = Math.ceil(amt / count);
+                        const newId = Date.now();
                         const split: Split = {
-                          id: Date.now(),
+                          id: newId,
                           title: selectedGroup.name,
                           categoryKey: "bills",
                           amount: amt,
@@ -2000,6 +2096,7 @@ export default function HomePage() {
                         pushNotification("Group split added", `${selectedGroup.name} · ${inr(amt)} split between ${count} people.`);
                         showToast("Split added.");
                         setGroupAmount("");
+                        setUpiTarget({ title: selectedGroup.name, amount: each, note: `Evenly: ${selectedGroup.name}`, splitId: newId });
                       }}
                     >
                       Split money

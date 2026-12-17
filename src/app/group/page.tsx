@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import UpiAppPicker, { type UpiTarget } from "~/components/payments/UpiAppPicker";
 
 type SplitGroup = { id: string; name: string; type: string; code: string; members: string[]; createdAt: string; };
 type Split = {
@@ -31,6 +32,7 @@ function GroupPageInner() {
   const [splits, setSplits] = useState<Split[]>([]);
   const [amount, setAmount] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [upiTarget, setUpiTarget] = useState<UpiTarget | null>(null);
 
   useEffect(() => {
     try {
@@ -82,6 +84,20 @@ function GroupPageInner() {
     try { localStorage.setItem(SPLITS_KEY, JSON.stringify(next.slice(0, 100))); } catch {}
     setAmount("");
     setNotice("Expense added to group.");
+    setTimeout(() => setNotice(null), 2200);
+    setUpiTarget({ title: group.name, amount: each, note: `Evenly: ${group.name}`, splitId: split.id });
+  };
+
+  const recordUpiPaid = (via: "upi" | "cash", appName?: string) => {
+    const target = upiTarget;
+    if (!target?.splitId) return;
+    const label = via === "cash" ? "paid cash" : appName ? `paid via ${appName}` : "paid via UPI app";
+    const next = splits.map((s) =>
+      s.id === target.splitId ? { ...s, delta: 0, meta: `${s.meta} · ${label}` } : s,
+    );
+    setSplits(next);
+    try { localStorage.setItem(SPLITS_KEY, JSON.stringify(next.slice(0, 100))); } catch {}
+    setNotice(via === "cash" ? "Recorded as paid in cash." : "Recorded as paid via UPI app.");
     setTimeout(() => setNotice(null), 2200);
   };
 
@@ -187,6 +203,13 @@ function GroupPageInner() {
           </section>
         </>
       )}
+      <UpiAppPicker
+        open={!!upiTarget}
+        target={upiTarget}
+        onClose={() => setUpiTarget(null)}
+        onRecordPaid={recordUpiPaid}
+        showToast={(message) => { setNotice(message); setTimeout(() => setNotice(null), 2200); }}
+      />
     </main>
   );
 }

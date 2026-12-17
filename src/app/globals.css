@@ -3344,10 +3344,11 @@
     transform: scale(0.95);
   }
   .home-nav-fab.is-open {
-    transform: rotate(45deg);
+    transform: scale(0.96);
+    box-shadow: 0 0 0 4px rgba(217, 48, 37, 0.16), 0 14px 24px -10px rgba(217, 48, 37, 0.7);
   }
   .home-nav-fab.is-open:hover {
-    transform: rotate(45deg) translateY(-1px);
+    transform: scale(0.96);
   }
 
   .home-fab-menu {
