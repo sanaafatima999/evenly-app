@@ -1,18 +1,9 @@
-import { getAuthUser, jsonError, jsonOk, notConfigured } from "~/lib/api/helpers";
+import { getAuthUser, jsonError, jsonOk } from "~/lib/api/helpers";
 import { ConfigError } from "~/lib/config-error";
 import { extractBillFromImage } from "~/lib/ocr";
-import { getAdminClient } from "~/lib/supabase/admin";
-import { isSupabaseAdminConfigured } from "~/lib/supabase/config";
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
-function safeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "bill.jpg";
-}
-
-// POST /api/bills/scan — upload a bill photo, return OCR'd + structured data.
-// Nothing is persisted except the optional image; the user reviews and edits
-// the extraction before a bill is created.
 export async function POST(request: Request) {
   const auth = await getAuthUser();
   if (auth.error) return auth.error;
@@ -43,7 +34,6 @@ export async function POST(request: Request) {
     extracted = await extractBillFromImage(file, file.name || "bill.jpg");
   } catch (err) {
     if (err instanceof ConfigError) {
-      // Fallback: allow manual entry when AI/OCR is not configured.
       if (err.code === "not_configured" || err.status === 503) {
         extracted = {
           merchantName: null,
@@ -69,31 +59,5 @@ export async function POST(request: Request) {
     }
   }
 
-  // Persist the original image so the expense detail page can show it. This is
-  // best-effort: a scan result is still useful if storage is unavailable.
-  let imagePath: string | null = null;
-  if (isSupabaseAdminConfigured()) {
-    try {
-      const db = getAdminClient();
-      const bytes = Buffer.from(await file.arrayBuffer());
-      const path = `${auth.user.id}/${Date.now()}-${safeFilename(file.name || "bill.jpg")}`;
-      const { error } = await db.storage.from("bills").upload(path, bytes, {
-        contentType: file.type || "image/jpeg",
-        upsert: false,
-      });
-      if (error) {
-        console.warn(`[evenly][bills] image upload skipped: ${error.message}`);
-      } else {
-        imagePath = path;
-      }
-    } catch (err) {
-      console.warn(
-        `[evenly][bills] image upload failed: ${
-          err instanceof Error ? err.message : "unknown error"
-        }`,
-      );
-    }
-  }
-
-  return jsonOk({ ...extracted, imagePath });
+  return jsonOk({ ...extracted, imagePath: null });
 }
