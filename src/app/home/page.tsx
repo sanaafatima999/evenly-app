@@ -1804,7 +1804,10 @@ export default function HomePage() {
                 <section className="home-section" aria-labelledby="home-groups-title" style={{ marginBottom: 14 }}>
                   <div className="home-section-head">
                     <h2 id="home-groups-title" className="home-section-title">Groups</h2>
-                    <button type="button" className="home-filter-clear" onClick={() => setGroupModal("create")} style={{ padding: "8px 12px" }}>+ Create group</button>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button type="button" className="home-filter-clear" onClick={() => setGroupModal("join")} style={{ padding: "8px 12px" }}>Join with link/code</button>
+                      <button type="button" className="home-filter-clear" onClick={() => setGroupModal("create")} style={{ padding: "8px 12px" }}>+ Create group</button>
+                    </div>
                   </div>
                   {visibleGroups.length === 0 ? (
                     <p className="home-people-empty">

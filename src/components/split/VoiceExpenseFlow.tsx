@@ -326,12 +326,21 @@ export default function VoiceExpenseFlow({
   const correctionRef = useRef(false);
   const openRef = useRef(false);
   const submitKeyRef = useRef<string | null>(null);
+  const wantListeningRef = useRef(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<Blob[]>([]);
+  const [usingRecorder, setUsingRecorder] = useState(false);
 
   const reset = useCallback(() => {
     committedRef.current = "";
     liveRef.current = "";
     restartingRef.current = false;
     restartCountRef.current = 0;
+    wantListeningRef.current = false;
+    try { mediaRecorderRef.current?.stop(); } catch {}
+    mediaRecorderRef.current = null;
+    mediaChunksRef.current = [];
+    setUsingRecorder(false);
     setStep("listen");
     setListening(false);
     setInterim("");
@@ -741,20 +750,83 @@ export default function VoiceExpenseFlow({
   const startListening = useCallback(
     async (correcting: boolean) => {
       const Ctor = speechCtor();
-      if (!Ctor) {
-        setSupported(false);
-        setError(
-          "This browser doesn't support speech recognition. Use Chrome/Edge on Android or desktop, or enter the expense manually.",
-        );
-        return;
-      }
-
       setError(null);
       correctionRef.current = correcting;
 
       if (typeof window !== "undefined" && !window.isSecureContext) {
         setError("Microphone needs a secure (HTTPS) connection. Open the Evenly site on HTTPS and try again.");
         return;
+      }
+
+      // Fallback for browsers without SpeechRecognition (notably iOS Safari): record audio and transcribe.
+      if (!Ctor) {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setSupported(false);
+          setError("Voice input is not supported in this browser. Please type the expense manually.");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+          const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          mediaChunksRef.current = [];
+          recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) mediaChunksRef.current.push(e.data); };
+          recorder.onerror = () => {
+            setError("Could not record audio. Please type the expense manually.");
+            setListening(false); setUsingRecorder(false);
+            stream.getTracks().forEach((t) => t.stop());
+          };
+          recorder.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+            setListening(false); setUsingRecorder(false);
+            const blob = new Blob(mediaChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+            mediaChunksRef.current = [];
+            if (blob.size < 1000) { setError("We didn't hear anything. Try again or type the expense manually."); return; }
+            setProcessing(true);
+            try {
+              const fd = new FormData();
+              fd.append("audio", blob, "speech.webm");
+              const res = await fetch("/api/ai/transcribe", { method: "POST", body: fd });
+              const json = await res.json().catch(() => null);
+              const text = (json?.data?.text || "").trim();
+              if (!res.ok || !text) {
+                throw new Error(json?.error?.message || "Could not transcribe audio.");
+              }
+              liveRef.current = text;
+              setTranscript(text);
+              applyLocalTranscript(text);
+              await parseTranscript(text, correctionRef.current);
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : "Could not transcribe audio.";
+              // If server transcription isn't configured, keep the mic UX but guide to typing.
+              setError(msg.includes("OPENAI_API_KEY") || msg.includes("not configured")
+                ? "Voice transcription isn't available on this server yet. Please type your expense below (it will auto-fill)."
+                : msg);
+            } finally {
+              setProcessing(false);
+            }
+          };
+          mediaRecorderRef.current = recorder;
+          committedRef.current = "";
+          liveRef.current = "";
+          setTranscript("");
+          setInterim("");
+          wantListeningRef.current = true;
+          setUsingRecorder(true);
+          setListening(true);
+          recorder.start(250);
+          return;
+        } catch (err) {
+          const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "";
+          if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+            setError("Microphone permission was blocked. Allow microphone access in your browser settings, or enter the expense manually.");
+          } else {
+            setError("Could not access the microphone. Please type the expense manually.");
+          }
+          return;
+        }
       }
 
       if (!openRef.current) return;
@@ -764,22 +836,26 @@ export default function VoiceExpenseFlow({
       errorRef.current = null;
       restartingRef.current = false;
       restartCountRef.current = 0;
+      wantListeningRef.current = true;
       setInterim("");
       setTranscript("");
       setListening(true);
 
       const startInstance = (langCode: string) => {
+        if (!wantListeningRef.current || !openRef.current) return;
         let recognition: Recognition;
         try {
           recognition = new Ctor();
         } catch {
           setError("Could not start listening. Please try again.");
           setListening(false);
+          wantListeningRef.current = false;
           return;
         }
         recognitionRef.current = recognition;
         recognition.lang = langCode;
-        recognition.continuous = true;
+        // continuous false is more reliable on mobile Chrome; we auto-restart while listening.
+        recognition.continuous = false;
         recognition.interimResults = true;
         try { (recognition as unknown as { maxAlternatives: number }).maxAlternatives = 1; } catch {}
 
@@ -789,14 +865,20 @@ export default function VoiceExpenseFlow({
           let interimText = "";
           for (let i = 0; i < event.results.length; i += 1) {
             const result = event.results[i];
-            if (result.isFinal) segmentFinal += `${result[0].transcript} `;
-            else interimText += result[0].transcript;
+            const text = result?.[0]?.transcript || "";
+            if (result.isFinal) segmentFinal += text + " ";
+            else interimText += text;
           }
-          const heard = `${committedRef.current} ${segmentFinal}`.trim();
-          const live = `${heard} ${interimText}`.trim();
+          const heard = (committedRef.current + " " + segmentFinal).trim();
+          const live = (heard + " " + interimText).trim();
+          if (segmentFinal.trim()) {
+            // lock finalized text so restarts keep it
+            committedRef.current = heard;
+          }
           liveRef.current = live;
           setTranscript(heard || live);
           setInterim(interimText);
+          if (errorRef.current) { errorRef.current = null; setError(null); }
 
           if (!live) return;
 
@@ -814,28 +896,23 @@ export default function VoiceExpenseFlow({
             committedRef.current = live;
             liveRef.current = live;
             restartingRef.current = true;
-            // Ignore trailing results/errors from the instance being replaced.
             recognition.onresult = null;
             recognition.onerror = null;
-            try {
-              recognition.stop();
-            } catch {
+            try { recognition.stop(); } catch {
               restartingRef.current = false;
               startInstance(detected);
             }
             return;
           }
 
-          // Live auto-fill: fill the draft as the user speaks while staying
-          // on the listen screen; the review opens when they stop talking.
+          // Live auto-fill: fill the draft as the user speaks.
           applyLocalTranscript(live);
         };
 
         recognition.onerror = (event) => {
           if (recognitionRef.current !== recognition) return;
           if (restartingRef.current) return;
-          // If the selected speech language isn't supported on this device,
-          // fall back to English once so voice still works on Android.
+
           if (
             (event.error === "language-not-supported" || event.error === "service-not-allowed") &&
             langRef.current !== "en-IN" &&
@@ -853,42 +930,58 @@ export default function VoiceExpenseFlow({
             }
             return;
           }
+
+          // "no-speech" / "aborted" are common on mobile; keep listening if user hasn't stopped.
+          if ((event.error === "no-speech" || event.error === "aborted") && wantListeningRef.current) {
+            errorRef.current = null;
+            return;
+          }
+
           const messages: Record<string, string> = {
-            "not-allowed": "Microphone permission was blocked in this browser.",
-            "service-not-allowed": "Microphone permission was blocked in this browser.",
+            "not-allowed": "Microphone permission was blocked in this browser. Allow mic access and try again.",
+            "service-not-allowed": "Microphone permission was blocked in this browser. Allow mic access and try again.",
             "no-speech": "We didn't hear anything. Try again a little closer.",
             "audio-capture": "No microphone was found on this device.",
-            network: "Speech recognition needs a network connection.",
+            network: "Speech recognition needs an internet connection. Please check your connection and try again.",
             "language-not-supported": "This speech language isn't supported on this device. Try English or type the expense instead.",
             aborted: "",
           };
           const message = messages[event.error] ?? "Couldn't hear that clearly. You can try again or type the expense instead.";
           errorRef.current = message || null;
           if (message) setError(message);
-          setListening(false);
+          // fatal errors stop the session
+          if (["not-allowed","service-not-allowed","audio-capture"].includes(event.error)) {
+            wantListeningRef.current = false;
+            setListening(false);
+          }
         };
 
         recognition.onend = () => {
           if (recognitionRef.current !== recognition) return;
           if (restartingRef.current) {
-            // Intentional language switch: start the new instance with the
-            // updated locale and keep the text accumulated so far.
             restartingRef.current = false;
-            if (openRef.current) {
+            if (openRef.current && wantListeningRef.current) {
               startInstance(langRef.current);
             } else {
               setListening(false);
             }
             return;
           }
+          // If user still wants to listen, restart (mobile ends after each utterance).
+          if (wantListeningRef.current && openRef.current) {
+            // keep committed text as-is; just restart
+            try {
+              startInstance(langRef.current);
+              return;
+            } catch {
+              // fall through to finalize
+            }
+          }
           setListening(false);
           setInterim("");
           if (!openRef.current) return;
-          const text = liveRef.current.trim();
+          const text = (liveRef.current || committedRef.current).trim();
           if (!text) return;
-          // An explicit error (permission, no mic, network) already told the
-          // user what happened; don't also try to parse an empty/partial
-          // transcript.
           if (errorRef.current) return;
           void parseTranscript(text, correctionRef.current);
         };
@@ -897,8 +990,15 @@ export default function VoiceExpenseFlow({
           recognition.start();
         } catch {
           restartingRef.current = false;
-          setError("Could not start listening. Please try again.");
-          setListening(false);
+          // On mobile, start() can throw if called too soon; retry once.
+          setTimeout(() => {
+            if (!wantListeningRef.current || !openRef.current) return;
+            try { recognition.start(); } catch {
+              setError("Could not start listening. Tap the mic to try again.");
+              setListening(false);
+              wantListeningRef.current = false;
+            }
+          }, 250);
         }
       };
 
@@ -908,11 +1008,37 @@ export default function VoiceExpenseFlow({
   );
 
   const stopListening = useCallback(() => {
-    // If a language switch is pending, treat this as a normal stop so the
-    // transcript heard so far is finalised instead of restarting again.
+    wantListeningRef.current = false;
     if (restartingRef.current) restartingRef.current = false;
-    recognitionRef.current?.stop();
-    setListening(false);
+
+    // MediaRecorder fallback (iOS / no SpeechRecognition)
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      try { mr.stop(); } catch {}
+      return; // onstop handler will process
+    }
+
+    const rec = recognitionRef.current;
+    if (rec) {
+      try { rec.stop(); } catch {}
+    } else {
+      setListening(false);
+    }
+
+    // If we already have text, parse it now (in case onend doesn't fire promptly).
+    const text = (liveRef.current || committedRef.current).trim();
+    if (text) {
+      // give onend a moment; also parse as fallback
+      setTimeout(() => {
+        if (!openRef.current) return;
+        // if still not processing and still on listen step, trigger parse
+        setListening(false);
+        setInterim("");
+      }, 300);
+    } else {
+      setListening(false);
+      setInterim("");
+    }
   }, []);
 
   // Friend search for manual participant selection / adding people.
@@ -1312,9 +1438,9 @@ export default function VoiceExpenseFlow({
 
                     <p className="voice-stage-title">
                       {processing
-                        ? "Understanding…"
+                        ? "Understanding..."
                         : listening
-                          ? "Listening… tap to stop"
+                          ? (usingRecorder ? "Recording... tap to stop" : "Listening... tap to stop")
                           : "Speak your expense"}
                     </p>
 
@@ -1355,14 +1481,48 @@ export default function VoiceExpenseFlow({
                     automatically when you speak another language
                   </p>
 
-                  <div className="voice-manual-row">
-                    <button
-                      type="button"
-                      className="home-scanflow-link"
-                      onClick={startManual}
-                    >
-                      Enter manually instead
-                    </button>
+                  <div className="voice-manual-row" style={{ display: "grid", gap: 10 }}>
+                    <label className="home-field" style={{ margin: 0 }}>
+                      <span>Or type what you spent</span>
+                      <input
+                        type="text"
+                        value={correctionText}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCorrectionText(v);
+                          if (v.trim()) {
+                            liveRef.current = v;
+                            setTranscript(v);
+                            applyLocalTranscript(v);
+                          }
+                        }}
+                        placeholder="e.g. 1200 dinner with Ayesha and Rohan"
+                      />
+                    </label>
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="home-sheet-submit"
+                        style={{ flex: 1, minWidth: 140 }}
+                        disabled={!correctionText.trim() || processing}
+                        onClick={() => {
+                          const t = correctionText.trim();
+                          if (!t) return;
+                          liveRef.current = t;
+                          setTranscript(t);
+                          void parseTranscript(t, false);
+                        }}
+                      >
+                        {processing ? "Understanding..." : "Use this text"}
+                      </button>
+                      <button
+                        type="button"
+                        className="home-scanflow-link"
+                        onClick={startManual}
+                      >
+                        Enter manually instead
+                      </button>
+                    </div>
                   </div>
 
                   {!supported && (
