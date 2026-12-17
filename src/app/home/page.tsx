@@ -986,123 +986,143 @@ export default function HomePage() {
                     )}
                   </section>
                 )}
-<section className="home-balance-card" aria-label="Balance summary" style={{ cursor: "pointer" }} onClick={() => setShowOwedDetails((v) => !v)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowOwedDetails((v) => !v); } }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <div>
-                      <p className="home-balance-label" style={{ marginBottom: 6 }}>You&rsquo;re owed</p>
-                      <p className="home-balance-amount" style={{ margin: 0 }}>{inr(totalOwed)}</p>
-                    </div>
-                    <div>
-                      <p className="home-balance-label" style={{ marginBottom: 6 }}>You owe</p>
-                      <p className="home-balance-amount" style={{ margin: 0 }}>{inr(totalIOwe)}</p>
-                    </div>
-                  </div>
-                  <p className="home-balance-note" style={{ marginTop: 10 }}>
-                    {showOwedDetails ? "Tap to hide details" : "Tap to see details"}
-                  </p>
-
-                  {showOwedDetails && (
-                    <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 12 }} onClick={(e) => e.stopPropagation()}>
-                      <div style={{ background: "rgba(255,255,255,0.55)", borderRadius: 14, padding: 12 }}>
-                        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#6b5a4a", textTransform: "uppercase", letterSpacing: ".04em" }}>Owed to you</p>
-                        {splits.filter((s) => s.delta > 0).length === 0 ? (
-                          <p style={{ margin: "8px 0 0", fontSize: 13, color: "#6b5a4a" }}>No one owes you right now.</p>
-                        ) : (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                            {splits.filter((s) => s.delta > 0).map((s) => {
-                              const who = (s.participants || []).filter((p) => p !== "You");
-                              return (
-                                <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13, color: "#1a1208" }}>
-                                  <span style={{ minWidth: 0 }}>
-                                    <strong style={{ display: "block" }}>{who.length ? who.join(", ") : "Friends"}</strong>
-                                    <span style={{ color: "#6b5a4a", fontSize: 12 }}>{s.title} · owes you</span>
-                                  </span>
-                                  <strong style={{ whiteSpace: "nowrap" }}>{inr(s.delta)}</strong>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <div style={{ background: "rgba(255,255,255,0.55)", borderRadius: 14, padding: 12 }}>
-                        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#6b5a4a", textTransform: "uppercase", letterSpacing: ".04em" }}>You owe (to repay)</p>
-                        {splits.filter((s) => s.delta < 0).length === 0 ? (
-                          <p style={{ margin: "8px 0 0", fontSize: 13, color: "#6b5a4a" }}>You don&apos;t owe anything right now.</p>
-                        ) : (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-                            {splits.filter((s) => s.delta < 0).map((s) => {
-                              const amt = Math.abs(s.delta);
-                              const upi = `upi://pay?am=${amt.toFixed(2)}&cu=INR&tn=${encodeURIComponent("Evenly: " + s.title)}`;
-                              return (
-                                <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13, color: "#1a1208", alignItems: "flex-start" }}>
-                                  <span style={{ minWidth: 0 }}>
-                                    <strong style={{ display: "block" }}>{s.title}</strong>
-                                    <span style={{ color: "#6b5a4a", fontSize: 12 }}>To repay</span>
-                                  </span>
-                                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-                                    <strong style={{ whiteSpace: "nowrap" }}>{inr(amt)}</strong>
-                                    <button type="button" onClick={() => setUpiTarget({ title: s.title, amount: Math.abs(s.delta), note: `Evenly: ${s.title}`, splitId: s.id })} style={{ fontSize: 11, fontWeight: 700, color: "#0b1444", background: "#F6E7D8", padding: "6px 10px", borderRadius: 999, border: "none", cursor: "pointer" }}>Pay now</button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-
-                <button
-                  type="button"
-                  className="home-scan-cta"
-                  onClick={() => setSplitFlowOpen(true)}
-                >
-                  <span className="home-scan-cta-art" aria-hidden="true">
-                    <ScanIcon />
-                  </span>
-                  <span className="home-scan-cta-copy">
-                    <strong>Scan &amp; Split</strong>
-                    <small>
-                      Photograph a bill — we read the items, tax and tip.
-                    </small>
-                  </span>
-                  <span className="home-scan-cta-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="home-voice-cta"
-                  onClick={() => setVoiceFlowOpen(true)}
-                >
-                  <span className="home-voice-cta-art" aria-hidden="true">
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+<section aria-label="Balance summary" style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+                  <div className="home-balance-grid">
+                    <motion.button
+                      type="button"
+                      className={`home-balance-tile home-balance-tile--owed${showOwedDetails ? " is-open" : ""}`}
+                      onClick={() => setShowOwedDetails((v) => !v)}
+                      aria-expanded={showOwedDetails}
+                      whileTap={{ scale: 0.97 }}
                     >
-                      <rect x="9" y="2" width="6" height="12" rx="3" />
-                      <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
-                      <path d="M12 18v3M9 21h6" />
-                    </svg>
-                  </span>
-                  <span className="home-voice-cta-copy">
-                    <strong>Add Expense with Voice</strong>
-                    <small>
-                      Say &ldquo;1,800 on lunch, split with Ayesha and Sara.&rdquo;
-                    </small>
-                  </span>
-                  <span className="home-voice-cta-badge">AI</span>
-                </button>
+                      <span className="home-balance-tile-head">
+                        <span className="home-balance-tile-icon" aria-hidden="true">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M17 7 7 17" />
+                            <path d="M7 10v7h7" />
+                          </svg>
+                        </span>
+                        <span className="home-balance-tile-count">
+                          {splits.filter((s) => s.delta > 0).length} {splits.filter((s) => s.delta > 0).length === 1 ? "person" : "people"}
+                        </span>
+                      </span>
+                      <span className="home-balance-tile-label">You&rsquo;re owed</span>
+                      <span className="home-balance-tile-amount">{inr(totalOwed)}</span>
+                      <span className="home-balance-tile-foot">
+                        {showOwedDetails ? "Hide details" : "View details"}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      className={`home-balance-tile home-balance-tile--owe${showOwedDetails ? " is-open" : ""}`}
+                      onClick={() => setShowOwedDetails((v) => !v)}
+                      aria-expanded={showOwedDetails}
+                      whileTap={{ scale: 0.97 }}
+                    >
+                      <span className="home-balance-tile-head">
+                        <span className="home-balance-tile-icon" aria-hidden="true">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M7 17 17 7" />
+                            <path d="M10 7h7v7" />
+                          </svg>
+                        </span>
+                        <span className="home-balance-tile-count">
+                          {splits.filter((s) => s.delta < 0).length} {splits.filter((s) => s.delta < 0).length === 1 ? "split" : "splits"}
+                        </span>
+                      </span>
+                      <span className="home-balance-tile-label">You owe</span>
+                      <span className="home-balance-tile-amount">{inr(totalIOwe)}</span>
+                      <span className="home-balance-tile-foot">
+                        {showOwedDetails ? "Hide details" : "View details"}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </span>
+                    </motion.button>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {showOwedDetails && (
+                      <motion.div
+                        className="home-balance-details"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.24, ease: EASE_OUT }}
+                      >
+                        <div className="home-balance-details-inner">
+                          <div className="home-balance-panel">
+                            <div className="home-balance-panel-head">
+                              <span className="home-balance-dot home-balance-dot--owed" aria-hidden="true" />
+                              <p>Owed to you</p>
+                              <span className="home-balance-panel-total">{inr(totalOwed)}</span>
+                            </div>
+                            {splits.filter((s) => s.delta > 0).length === 0 ? (
+                              <p className="home-balance-empty">No one owes you right now.</p>
+                            ) : (
+                              splits.filter((s) => s.delta > 0).map((s) => {
+                                const who = (s.participants || []).filter((p) => p !== "You");
+                                const name = who.length ? who.join(", ") : "Friends";
+                                return (
+                                  <div key={s.id} className="home-balance-row">
+                                    <span className="home-balance-avatar home-balance-avatar--owed" aria-hidden="true">
+                                      {name.trim().charAt(0).toUpperCase() || "F"}
+                                    </span>
+                                    <span className="home-balance-row-info">
+                                      <strong>{name}</strong>
+                                      <small>{s.title} · owes you</small>
+                                    </span>
+                                    <strong className="home-balance-row-amount home-balance-row-amount--owed">+{inr(s.delta)}</strong>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+
+                          <div className="home-balance-panel">
+                            <div className="home-balance-panel-head">
+                              <span className="home-balance-dot home-balance-dot--owe" aria-hidden="true" />
+                              <p>You owe (to repay)</p>
+                              <span className="home-balance-panel-total">{inr(totalIOwe)}</span>
+                            </div>
+                            {splits.filter((s) => s.delta < 0).length === 0 ? (
+                              <p className="home-balance-empty">You don&apos;t owe anything right now.</p>
+                            ) : (
+                              splits.filter((s) => s.delta < 0).map((s) => {
+                                const amt = Math.abs(s.delta);
+                                return (
+                                  <div key={s.id} className="home-balance-row">
+                                    <span className="home-balance-avatar home-balance-avatar--owe" aria-hidden="true">
+                                      {s.title.trim().charAt(0).toUpperCase() || "S"}
+                                    </span>
+                                    <span className="home-balance-row-info">
+                                      <strong>{s.title}</strong>
+                                      <small>To repay</small>
+                                    </span>
+                                    <span className="home-balance-row-right">
+                                      <strong className="home-balance-row-amount home-balance-row-amount--owe">-{inr(amt)}</strong>
+                                      <button
+                                        type="button"
+                                        className="home-balance-pay-btn"
+                                        onClick={() => setUpiTarget({ title: s.title, amount: amt, note: `Evenly: ${s.title}`, splitId: s.id })}
+                                      >
+                                        Pay now
+                                      </button>
+                                    </span>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </section>
 
 
                 <section className="home-section" aria-labelledby="home-groups-title" style={{ marginBottom: 14 }}>

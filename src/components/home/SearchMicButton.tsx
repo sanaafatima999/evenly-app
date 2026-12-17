@@ -73,7 +73,7 @@ export default function SearchMicButton({
     };
   }, []);
 
-  const [lang, setLang] = useState("en-IN");
+  const lang = "en-IN";
   const toggle = useCallback(async () => {
     if (listening) {
       recognitionRef.current?.stop();
@@ -148,46 +148,8 @@ export default function SearchMicButton({
     }
   }, [listening, onError, onTranscript, lang]);
 
-  const LANGS: { code: string; label: string }[] = [
-    { code: "en-IN", label: "English (India)" },
-    { code: "hi-IN", label: "हिन्दी (Hindi)" },
-    { code: "bn-IN", label: "বাংলা (Bengali)" },
-    { code: "te-IN", label: "తెలుగు (Telugu)" },
-    { code: "mr-IN", label: "मराठी (Marathi)" },
-    { code: "ta-IN", label: "தமிழ் (Tamil)" },
-    { code: "ur-IN", label: "اردو (Urdu)" },
-    { code: "gu-IN", label: "ગુજરાતી (Gujarati)" },
-    { code: "kn-IN", label: "ಕನ್ನಡ (Kannada)" },
-    { code: "ml-IN", label: "മലയാളം (Malayalam)" },
-    { code: "or-IN", label: "ଓଡ଼ିଆ (Odia)" },
-    { code: "pa-IN", label: "ਪੰਜਾਬੀ (Punjabi)" },
-    { code: "as-IN", label: "অসমীয়া (Assamese)" },
-    { code: "mai-IN", label: "मैथिली (Maithili)" },
-    { code: "sat-IN", label: "ᱥᱟᱱᱛᱟᱲᱤ (Santali)" },
-    { code: "ks-IN", label: "कॉशुर (Kashmiri)" },
-    { code: "ne-IN", label: "नेपाली (Nepali)" },
-    { code: "kok-IN", label: "कोंकणी (Konkani)" },
-    { code: "sd-IN", label: "سنڌي (Sindhi)" },
-    { code: "doi-IN", label: "डोगरी (Dogri)" },
-    { code: "mni-IN", label: "মৈতৈলোন্ (Manipuri)" },
-    { code: "brx-IN", label: "बोड़ो (Bodo)" },
-    { code: "sa-IN", label: "संस्कृतम् (Sanskrit)" },
-  ];
-
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-      <select
-        aria-label="Voice language"
-        value={lang}
-        onChange={(e) => setLang(e.target.value)}
-        className="home-voice-lang"
-        title="Voice language"
-        style={{ fontSize: 11, maxWidth: 92, border: "1px solid rgba(26,18,8,0.12)", borderRadius: 8, padding: "4px 2px", background: "rgba(255,250,246,0.9)", color: "#5a4a3a" }}
-      >
-        {LANGS.map((l) => (
-          <option key={l.code} value={l.code}>{l.label}</option>
-        ))}
-      </select>
       <button
       type="button"
       className={`home-search-mic${listening ? " is-listening" : ""}`}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "evenly-static-v9";
+const CACHE_NAME = "evenly-static-v11";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
